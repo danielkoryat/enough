@@ -118,6 +118,47 @@ class EngineTest {
             .forEach { assertEquals(it, emptyList<String>(), hit(it)) }
     }
 
+    private fun hear(old: Listening?, now: Long, page: String? = "v", playing: Boolean = true, allowed: Boolean = true, blocked: Boolean = false, group: Group = g) =
+        Listening.next(old, group, page, playing, allowed, blocked, now)
+
+    @Test fun `listening is never interrupted, and the break comes after it`() {
+        val l = hear(null, at(12))!!
+        var s = Engine.enter(g, Runtime(), DayStat(), at(12))
+        for (i in 1..40 * 60) { // 40 minutes: past the straight limit of 10 and the daily limit of 30
+            val now = at(12) + i * 1000
+            assertEquals(Verdict.Allow, Engine.verdict(g, s.first, s.second, now, z, false, listening = true))
+            s = Engine.tick(g, s.first, s.second, now, 1000, false, listening = true)
+        }
+        assertEquals(0, s.second.breaks)
+        assertEquals(40 * MIN, s.second.usedMs)
+        assertTrue(v(g, s, at(12, 40)) is Verdict.Blocked)
+        // Without a daily limit, the held break starts with the next second of normal use.
+        assertEquals(1, Engine.tick(g, s.first, s.second, at(12, 41), 1000, false).second.breaks)
+        assertEquals("v", hear(l, at(12, 1), blocked = true)?.page)
+    }
+
+    @Test fun `a short stop or a skip keeps listening, a long stop or browsing past a limit ends it`() {
+        val l = hear(null, at(12))
+        assertEquals(l, hear(l, at(12, 4), playing = false, blocked = true))
+        assertEquals(at(12, 4), hear(l, at(12, 4), blocked = true)!!.heardAt)
+        assertNull(hear(l, at(12, 5), playing = false, blocked = true))
+        assertNull(hear(l, at(12, 5), allowed = false, blocked = true))
+        assertNull(hear(l, at(12, 1), page = null, blocked = true))
+        assertNull(hear(l, at(12, 1), page = "other", blocked = true))
+        assertEquals("other", hear(l, at(12, 1), page = "other")!!.page)
+        assertEquals(l, hear(l, at(12, 1), page = null))
+    }
+
+    @Test fun `listening cannot open a block, a feed, focus or an always-blocked group`() {
+        assertNull(hear(null, at(12), allowed = false, blocked = true))
+        assertNull(hear(null, at(12), page = null))
+        assertNull(hear(null, at(12), playing = false))
+        assertNull(hear(null, at(12), group = g.copy(listen = false)))
+        assertNull(hear(null, at(12), group = g.copy(always = true)))
+        assertEquals(Verdict.Blocked(Reason.FOCUS, at(13)), Engine.verdict(g, Runtime(), DayStat(), at(12), z, false, at(13), listening = true))
+        assertTrue(Engine.mustWait(g.copy(createdAt = 1, listen = false), g.copy(createdAt = 1), at(12)))
+    }
+
     @Test fun `hosts`() {
         assertEquals("m.facebook.com", Hosts.parse("https://m.facebook.com/x?y=instagram.com"))
         assertEquals("google.com", Hosts.parse("google.com/search?q=instagram.com"))
@@ -130,7 +171,7 @@ class EngineTest {
     @Test fun `state survives a save and load`() {
         val s = State(
             onboarded = true, consent = true, why = "Sleep \"better\"", alternatives = listOf("Read", "Walk"),
-            groups = listOf(g.copy(sites = setOf("x.com"), quietOn = true, strictness = Strictness.STRICT, always = true)), focusUntil = 77,
+            groups = listOf(g.copy(sites = setOf("x.com"), quietOn = true, strictness = Strictness.STRICT, always = true, listen = false)), focusUntil = 77,
             pending = mapOf("s" to Pending(5, g), "t" to Pending(6, null)),
             runtime = mapOf("s" to Runtime(1, 2, true, 3, 4)),
             days = mapOf("s" to mapOf(9L to DayStat(1, 2, 3, 4, 5, 6, mapOf("x.com" to 7L), mapOf(23 to 8L)))),

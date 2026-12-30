@@ -108,3 +108,19 @@ Accounts, ads and internet access are out too. The app has no internet permissio
 Read in full or in large part: the CHI 2024 long-term study and Google's help pages. InteractOut was read partly
 through a summary. The other studies were read as abstracts or search summaries, so check the papers before
 quoting numbers publicly.
+
+## Do not interrupt listening (0.3, both apps)
+
+Asked for by the user: a long video playing while doing the dishes must not be covered, and skipping a part must not
+trigger a block. The problem Enough solves is choosing and scrolling, not finishing what was chosen.
+
+- While something plays in a group, the daily limit, the break, quiet hours and the pause all wait.
+- It must start while the group is allowed, so playing something cannot open a block.
+- A silence of up to 5 minutes, a skip or a jump is still the same listening. Coming back while it still plays too.
+- Once past a limit, going back to browse, or picking another video on a website, brings the block.
+- Never for Shorts and Reels, always-blocked groups or a focus session. Time still counts toward the day.
+- Can be switched off per group. Switching it on counts as making a rule easier.
+
+Known limits: the view ids of the YouTube app's video page (`Catalog.watchViews`) and Shorts are not confirmed on a current
+version. If the video page is not recognised, Enough does not interrupt, so browsing past a limit in that app is not
+caught while something plays. In a browser only the sound of the whole browser is known, not of one tab.

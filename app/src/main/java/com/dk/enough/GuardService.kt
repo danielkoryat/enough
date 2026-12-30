@@ -6,6 +6,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -35,6 +36,9 @@ class GuardService : AccessibilityService() {
     private var leavingUntil = 0L
     private var settleUntil = 0L
     private var pausedGroup: String? = null
+    private var listening: Listening? = null
+    private var knowsWatchPage = false
+    private var lastPage: Pair<String, Long>? = null
 
     private val screen = object : BroadcastReceiver() {
         override fun onReceive(c: Context?, i: Intent?) = soon()
@@ -86,10 +90,14 @@ class GuardService : AccessibilityService() {
             pausedGroup = null
             overlay.hide()
             leavingUntil = 0
+            // Sound that goes on with the screen off or behind another app is still the same listening.
+            listening = listening?.let { if (isPlaying()) it.copy(heardAt = System.currentTimeMillis()) else it }
+                ?.takeIf { System.currentTimeMillis() - it.heardAt < Listening.REST }
             // A new app can be unreadable for a moment after its window event, so look again shortly.
             // Browsers change page and apps open their feed without any event, so keep looking while one is open.
             if (screenOn && clock < settleUntil) soon(300)
             else if (packages.any { it in Catalog.browsers || watchesFeedIn(it) }) soon(1000)
+            else if (listening != null) soon(20_000)
             return
         }
         if (clock < leavingUntil) return soon(150)
@@ -105,7 +113,11 @@ class GuardService : AccessibilityService() {
         for (t in targets.distinctBy { it.group.id }) {
             val g = t.group
             val s = Store.now
-            when (val v = Engine.verdict(g, s.rt(g.id), s.stat(g.id, day), now, zone, weekend, s.focusUntil)) {
+            val plain = Engine.verdict(g, s.rt(g.id), s.stat(g.id, day), now, zone, weekend, s.focusUntil)
+            val held = plain is Verdict.Blocked || (g.straightMin > 0 && s.rt(g.id).sessionMs >= g.straightMin * MIN)
+            if (listening == null || listening?.group == g.id)
+                listening = Listening.next(listening, g, pageOf(t, clock), isPlaying(), !overlay.showing && plain is Verdict.Allow, held, now)
+            when (val v = Engine.verdict(g, s.rt(g.id), s.stat(g.id, day), now, zone, weekend, s.focusUntil, hears(g))) {
                 is Verdict.Allow -> count(t, day, now, if (overlay.showing) 0 else delta, weekend)
                 is Verdict.Pause -> if (!covered) { covered = true; showPause(t, v, day) }
                 is Verdict.Blocked -> if (!covered) { covered = true; showBlocked(t, v, day) }
@@ -115,7 +127,7 @@ class GuardService : AccessibilityService() {
         // When this second used up the last of a limit, cover the app now rather than a second later.
         val s = Store.now
         val spent = !covered && targets.any {
-            Engine.verdict(it.group, s.rt(it.group.id), s.stat(it.group.id, day), now, zone, weekend, s.focusUntil) is Verdict.Blocked
+            Engine.verdict(it.group, s.rt(it.group.id), s.stat(it.group.id, day), now, zone, weekend, s.focusUntil, hears(it.group)) is Verdict.Blocked
         }
         if (spent) Store.save() // A break must survive the app being killed.
         soon(if (spent) 0 else 1000)
@@ -126,12 +138,48 @@ class GuardService : AccessibilityService() {
         Store.updateOften { s ->
             var v = s.rt(g.id) to s.stat(g.id, day)
             if (!Engine.inVisit(v.first, now)) v = Engine.enter(g, v.first, v.second, now)
-            val (rt, stat) = Engine.tick(g, v.first, v.second, now, delta, weekend)
+            val (rt, stat) = Engine.tick(g, v.first, v.second, now, delta, weekend, hears(g))
             s.with(g.id, day, rt to stat.plus(t.member, LocalTime.now().hour, delta))
         }
+        if (hears(g)) return // The limit will wait, so do not warn about it.
         val left = Engine.remaining(g, Store.now.rt(g.id), Store.now.stat(g.id, day), now, weekend) ?: return
         val before = lastRemaining.put(g.id, left)
         if (before != null && before > MIN && left in 1..MIN) overlay.notice("1 minute left in ${g.name}")
+    }
+
+    private fun hears(g: Group) = listening?.group == g.id
+
+    private fun isPlaying() = getSystemService(AudioManager::class.java).isMusicActive
+
+    /**
+     * What could be playing here, or null while the user is choosing something or is in an endless feed. Windows can be
+     * unreadable for a moment, for example while the video turns to full screen, so the last page counts a little longer.
+     */
+    private fun pageOf(t: Target, clock: Long): String? {
+        val page = when {
+            t.feed || Catalog.feed(t.member) != null -> null
+            t.browser != null -> lastUrl[t.browser]?.let { if ("/watch" in it) "${t.member}/watch" else it }
+            t.member == Catalog.YOUTUBE -> if (feedOpen(t.member) || browsingYouTube()) null else t.member
+            else -> t.member
+        }
+        if (page != null) lastPage = page to clock
+        return page ?: lastPage?.takeIf { clock - it.second < 4000 && !feedOpen(t.member) }?.first
+    }
+
+    private fun feedOpen(pkg: String) = Catalog.feeds.any { it.app == pkg && isOpen(it) }
+
+    /**
+     * True when YouTube shows its lists and not the page of a video. YouTube can rename its views, so their absence means
+     * something only after they were seen once. When in doubt, do not interrupt.
+     */
+    private fun browsingYouTube(): Boolean {
+        val watching = watching()
+        if (watching) knowsWatchPage = true
+        return knowsWatchPage && !watching
+    }
+
+    private fun watching() = roots(Catalog.YOUTUBE).any { root ->
+        Catalog.watchViews.any { id -> root.findAccessibilityNodeInfosByViewId("${Catalog.YOUTUBE}:id/$id").any { it.isVisibleToUser } }
     }
 
     private fun showPause(t: Target, v: Verdict.Pause, day: Long) {

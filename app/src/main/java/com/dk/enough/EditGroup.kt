@@ -152,6 +152,15 @@ fun EditGroup(start: Group, isNew: Boolean, pending: Pending?, onBack: () -> Uni
             if (g.straightMin > 0) item {
                 Stepper("Then block for", g.breakMin, breakSteps, "min", hint = "Leaving for ${g.breakMin} min also resets the timer. Shorter trips out do not.") { g = g.copy(breakMin = it) }
             }
+            item {
+                Row(Modifier.fillMaxWidth().toggleable(g.listen, role = Role.Switch) { g = g.copy(listen = it) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f).padding(end = 8.dp)) {
+                        Text("Don't interrupt while playing", fontSize = 16.sp)
+                        Text("If a video or podcast is playing, limits wait until it stops. Skipping is fine. Not for Shorts and Reels.", fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Switch(g.listen, null)
+                }
+            }
             item { Section("Before opening") }
             item { Stepper("Pause for", g.pauseSec, pauseSteps, "sec", hint = PAUSE_HINT) { g = g.copy(pauseSec = it) } }
             item { Section("Quiet hours") }

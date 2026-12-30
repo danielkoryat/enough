@@ -94,7 +94,7 @@ data class State(
             .put("apps", JSONArray(g.apps.toList())).put("sites", JSONArray(g.sites.toList()))
             .put("daily", g.dailyMin).put("weekend", g.weekendMin)
             .put("straight", g.straightMin).put("break", g.breakMin).put("pause", g.pauseSec)
-            .put("always", g.always).put("quietOn", g.quietOn).put("quietStart", g.quietStart).put("quietEnd", g.quietEnd)
+            .put("always", g.always).put("listen", g.listen).put("quietOn", g.quietOn).put("quietStart", g.quietStart).put("quietEnd", g.quietEnd)
             .put("quietDays", JSONArray(g.quietDays.toList()))
             .put("strictness", g.strictness.name).put("created", g.createdAt).put("limitChanged", g.limitChangedDay)
 
@@ -103,7 +103,7 @@ data class State(
             apps = o.getJSONArray("apps").strings().toSet(), sites = o.getJSONArray("sites").strings().toSet(),
             dailyMin = o.getInt("daily"), weekendMin = o.getInt("weekend"),
             straightMin = o.getInt("straight"), breakMin = o.getInt("break"), pauseSec = o.getInt("pause"),
-            always = o.optBoolean("always"), quietOn = o.getBoolean("quietOn"), quietStart = o.getInt("quietStart"), quietEnd = o.getInt("quietEnd"),
+            always = o.optBoolean("always"), listen = o.optBoolean("listen", true), quietOn = o.getBoolean("quietOn"), quietStart = o.getInt("quietStart"), quietEnd = o.getInt("quietEnd"),
             quietDays = o.getJSONArray("quietDays").let { a -> List(a.length()) { a.getInt(it) } }.toSet(),
             strictness = Strictness.valueOf(o.getString("strictness")),
             createdAt = o.getLong("created"), limitChangedDay = o.getLong("limitChanged"),

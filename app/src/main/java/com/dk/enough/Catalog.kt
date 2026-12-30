@@ -46,6 +46,10 @@ object Catalog {
         Feed("feed:facebook", "Facebook Reels (website)", "Facebook", null, emptyList(), emptyList(), "facebook.com", reels),
     )
 
+    const val YOUTUBE = "com.google.android.youtube"
+    /** View ids that are on screen only on the page of a normal YouTube video. */
+    val watchViews = listOf("watch_player", "watch_panel")
+
     fun feed(key: String) = feeds.find { it.key == key }
 
     /** Which kind of group a website or feed belongs in. */

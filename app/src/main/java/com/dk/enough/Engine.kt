@@ -20,6 +20,8 @@ data class Group(
     val breakMin: Int = 10,
     val pauseSec: Int = 6,           // 0 = no pause before opening
     val always: Boolean = false,     // blocked at all times; the time rules do not matter then
+    /** Never covered in the middle of something that is playing. See [Listening]. */
+    val listen: Boolean = true,
     val quietOn: Boolean = false,
     val quietStart: Int = 22 * 60 + 30, // minute of day
     val quietEnd: Int = 7 * 60,
@@ -103,10 +105,11 @@ object Engine {
     /** True while the current visit is still going, including short trips out of the app. */
     fun inVisit(rt: Runtime, now: Long) = rt.gateOpen && now - rt.lastSeenAt in 0 until VISIT_GAP
 
-    fun verdict(g: Group, rt: Runtime, stat: DayStat, now: Long, zone: ZoneId, weekend: Boolean, focusUntil: Long = 0): Verdict {
+    fun verdict(g: Group, rt: Runtime, stat: DayStat, now: Long, zone: ZoneId, weekend: Boolean, focusUntil: Long = 0, listening: Boolean = false): Verdict {
         if (now < rt.passUntil) return Verdict.Allow
         if (g.always) return Verdict.Blocked(Reason.ALWAYS, 0)
         if (now < focusUntil) return Verdict.Blocked(Reason.FOCUS, focusUntil)
+        if (listening) return Verdict.Allow
         quietUntil(g, now, zone)?.let { return Verdict.Blocked(Reason.QUIET, it) }
         val limit = g.limitFor(weekend)
         if (limit > 0 && stat.usedMs >= limit * MIN)
@@ -128,12 +131,12 @@ object Engine {
             stat.copy(opens = stat.opens + 1)
     }
 
-    /** Adds [delta] ms of use, and starts a break when the straight-use limit is reached. */
-    fun tick(g: Group, rt: Runtime, stat: DayStat, now: Long, delta: Long, weekend: Boolean): Pair<Runtime, DayStat> {
+    /** Adds [delta] ms of use, and starts a break when the straight-use limit is reached. While [listening] the break waits. */
+    fun tick(g: Group, rt: Runtime, stat: DayStat, now: Long, delta: Long, weekend: Boolean, listening: Boolean = false): Pair<Runtime, DayStat> {
         val used = stat.copy(usedMs = stat.usedMs + delta, limitMin = g.limitFor(weekend))
         if (now < rt.passUntil) return rt.copy(lastSeenAt = now) to used
         val session = rt.sessionMs + delta
-        if (g.straightMin > 0 && session >= g.straightMin * MIN)
+        if (!listening && g.straightMin > 0 && session >= g.straightMin * MIN)
             return rt.copy(sessionMs = 0, lastSeenAt = now, gateOpen = false, breakUntil = now + g.breakMin * MIN) to
                 used.copy(breaks = used.breaks + 1)
         return rt.copy(sessionMs = session, lastSeenAt = now) to used
@@ -173,7 +176,7 @@ object Engine {
             limitUp(old.weekendMin, new.weekendMin) ||
             limitUp(old.straightMin, new.straightMin) ||
             (old.straightMin > 0 && new.breakMin < old.breakMin) ||
-            new.pauseSec < old.pauseSec ||
+            new.pauseSec < old.pauseSec || (new.listen && !old.listen) ||
             new.strictness < old.strictness ||
             !new.apps.containsAll(old.apps) || !new.sites.containsAll(old.sites) ||
             quietShrinks(old, new)
@@ -203,6 +206,29 @@ object Engine {
         val days = (from until today).toList()
         if (days.size < 5 || days.count { stats[it]?.hitLimit == true } > 2) return null
         return ((g.dailyMin * 9 / 10) / 5 * 5).coerceAtLeast(10)
+    }
+}
+
+/**
+ * Something the user is listening to, such as a long video while washing the dishes. It starts only while the group is
+ * allowed, so it cannot open a block, and then holds every limit back until the sound has really stopped.
+ */
+data class Listening(val group: String, val page: String, val heardAt: Long) {
+    companion object {
+        /** Long enough to pause, skip a part or answer someone. */
+        const val REST = 5 * MIN
+
+        /**
+         * [allowed]: the group was not covered a moment ago. [page]: what is playing, or null while the user is browsing
+         * or in an endless feed. [blocked]: a limit is being held back. Browsing ends the hold only then.
+         */
+        fun next(old: Listening?, g: Group, page: String?, playing: Boolean, allowed: Boolean, blocked: Boolean, now: Long): Listening? {
+            val going = old?.takeIf { it.group == g.id && now - it.heardAt in 0 until REST }
+            if (!g.listen || g.always) return null
+            if (blocked && (page == null || going == null || page != going.page)) return null
+            if (playing && page != null && (going != null || allowed)) return Listening(g.id, page, now)
+            return going
+        }
     }
 }
 
