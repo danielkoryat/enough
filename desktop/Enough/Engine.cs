@@ -159,6 +159,15 @@ public static class Engine
             s with { Extensions = s.Extensions + 1 });
     }
 
+    /// <summary>Time left before a limit blocks this group, or null if none will.</summary>
+    public static long? Remaining(Group g, Live l, DayStat s, long now, bool weekend)
+    {
+        if (now < l.PassUntil) return l.PassUntil - now;
+        long? day = g.LimitFor(weekend) is > 0 and var m ? m * Min - s.UsedMs : null;
+        long? straight = g.StraightMin > 0 ? g.StraightMin * Min - l.SessionMs : null;
+        return day is { } d && straight is { } t ? Math.Min(d, t) : day ?? straight;
+    }
+
     /// <summary>True if any part of <paramref name="b"/> gives more room than <paramref name="a"/>.</summary>
     public static bool IsLooser(Group a, Group b)
     {

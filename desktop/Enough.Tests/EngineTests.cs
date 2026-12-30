@@ -161,6 +161,19 @@ public class EngineTests
     [InlineData("instagram.com/direct/inbox", null)]
     public void Feeds(string url, string? key) => Assert.Equal(key, Catalog.Match(url, Catalog.Feeds.Select(f => f.Key)));
 
+    [Fact] public void Sound_on_social_sites_is_not_listening()
+    {
+        foreach (var m in new[] { "instagram.com", "facebook.com", "linkedin", "tiktok.com", "feed:youtube" }) Assert.True(Catalog.IsScrolling(m), m);
+        foreach (var m in new[] { "youtube.com", "netflix.com", "discord", "example.com" }) Assert.False(Catalog.IsScrolling(m), m);
+    }
+
+    [Fact] public void Time_left_is_the_nearest_limit()
+    {
+        Assert.Equal(6 * Engine.Min, Engine.Remaining(G, new(SessionMs: 4 * Engine.Min), new() { UsedMs = 5 * Engine.Min }, At(12), false));
+        Assert.Equal(2 * Engine.Min, Engine.Remaining(G, new(), new() { UsedMs = 28 * Engine.Min }, At(12), false));
+        Assert.Null(Engine.Remaining(G with { DailyMin = 0, StraightMin = 0 }, new(), new(), At(12), false));
+    }
+
     [Fact] public void A_jump_inside_a_video_is_the_same_page()
     {
         Assert.Equal("aqz-KE", Catalog.Page("youtube.com/watch?v=aqz-KE&themeRefresh=1"));

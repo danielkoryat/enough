@@ -156,7 +156,7 @@ fun EditGroup(start: Group, isNew: Boolean, pending: Pending?, onBack: () -> Uni
                 Row(Modifier.fillMaxWidth().toggleable(g.listen, role = Role.Switch) { g = g.copy(listen = it) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f).padding(end = 8.dp)) {
                         Text("Don't interrupt while playing", fontSize = 16.sp)
-                        Text("If a video or podcast is playing, limits wait until it stops. Skipping is fine. Not for Shorts and Reels.", fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("If a video or podcast is playing, limits wait until it stops. Skipping is fine. Not on social sites, Shorts or Reels.", fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Switch(g.listen, null)
                 }

@@ -50,6 +50,11 @@ object Catalog {
     /** View ids that are on screen only on the page of a normal YouTube video. */
     val watchViews = listOf("watch_player", "watch_panel")
 
+    private val scrolling = setOf("Facebook", "Instagram", "LinkedIn", "X", "TikTok", "Reddit", "Threads", "Pinterest", "Snapchat")
+
+    /** Places made for scrolling. Their clips have sound too, but that is not listening, so limits never wait there. */
+    fun isScrolling(member: String) = feed(member) != null || known.any { it.name in scrolling && (member in it.apps || member in it.sites) }
+
     fun feed(key: String) = feeds.find { it.key == key }
 
     /** Which kind of group a website or feed belongs in. */

@@ -82,22 +82,27 @@ public class Guard(Store store, Dispatcher ui)
             if (groups.All(g => g.Sites.Count == 0)) return null;
             var (url, bottom) = addresses.Read(h);
             return groups.Select(g => (g, site: Catalog.Match(url, g.Sites))).Where(x => x.site != null)
-                .Select(x => new Target(h, x.g, x.site!, true, bottom, x.site!.StartsWith("feed:") || Catalog.InFeed(url) ? null : Catalog.Page(url!))).FirstOrDefault();
+                .Select(x => new Target(h, x.g, x.site!, true, bottom, Catalog.IsScrolling(x.site!) || Catalog.InFeed(url) ? null : Catalog.Page(url!))).FirstOrDefault();
         }
-        return groups.Where(g => g.Apps.Contains(program)).Select(g => new Target(h, g, program, false, 0, program)).FirstOrDefault();
+        return groups.Where(g => g.Apps.Contains(program)).Select(g => new Target(h, g, program, false, 0, Catalog.IsScrolling(program) ? null : program)).FirstOrDefault();
     }
 
     void Count(Target t, int day, long now, long delta)
     {
         var g = t.Group;
+        var weekend = Store.IsWeekend(day);
+        var warn = false;
         var blocked = store.Use(s =>
         {
             var v = (s.LiveOf(g.Id), s.Stat(g.Id, day));
             if (!Engine.InVisit(v.Item1, now)) v = Engine.Enter(g, v.Item1, v.Item2, now);
             var (live, stat) = Engine.Tick(g, v.Item1, v.Item2, now, delta, listening?.Group == g.Id);
             s.Put(g.Id, day, (live, stat.Plus(t.Member, delta)));
+            warn = listening?.Group != g.Id && Engine.Remaining(g, v.Item1, v.Item2, now, weekend) > Engine.Min
+                && Engine.Remaining(g, live, stat, now, weekend) is > 0 and <= Engine.Min;
             return live.BreakUntil > now && v.Item1.BreakUntil <= now;
         });
+        if (warn) ui.BeginInvoke(() => Notice.Over(t.Window, t.Top, $"1 minute left in {g.Name}"));
         if (!blocked) return;
         store.Save(); // A break must survive a restart.
         wake.Set();

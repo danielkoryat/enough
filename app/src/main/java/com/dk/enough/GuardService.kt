@@ -157,7 +157,7 @@ class GuardService : AccessibilityService() {
      */
     private fun pageOf(t: Target, clock: Long): String? {
         val page = when {
-            t.feed || Catalog.feed(t.member) != null -> null
+            t.feed || Catalog.isScrolling(t.member) -> null
             t.browser != null -> lastUrl[t.browser]?.let { if ("/watch" in it) "${t.member}/watch" else it }
             t.member == Catalog.YOUTUBE -> if (feedOpen(t.member) || browsingYouTube()) null else t.member
             else -> t.member

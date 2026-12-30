@@ -153,6 +153,36 @@ public class Cover : Window
     }
 }
 
+/// <summary>A small message at the top of a window. It goes away by itself and never takes focus.</summary>
+public class Notice : Window
+{
+    Notice(string text)
+    {
+        WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; ShowInTaskbar = false; ShowActivated = false; Topmost = true;
+        AllowsTransparency = true; Background = Brushes.Transparent; ThemeMode = ThemeMode.None; Title = "Enough notice";
+        SizeToContent = SizeToContent.WidthAndHeight; IsHitTestVisible = false; Left = Top = -32000;
+        Content = new Border
+        {
+            Background = new SolidColorBrush(Color.FromRgb(0x10, 0x2A, 0x23)), CornerRadius = new(22), Padding = new(24, 11, 24, 12),
+            Child = new TextBlock { Text = text, Foreground = Brushes.White, FontSize = 17, FontWeight = FontWeights.SemiBold, FontFamily = new("Segoe UI Variable Text, Segoe UI") },
+        };
+    }
+
+    public static void Over(nint target, int barBottom, string text)
+    {
+        var n = new Notice(text);
+        var h = new WindowInteropHelper(n).EnsureHandle();
+        Win.MakeCover(h);
+        n.Show();
+        var r = Win.Bounds(target);
+        var dpi = Win.GetDpiForWindow(target) / 96.0;
+        Win.MoveTopCenter(h, r, (barBottom > r.T ? barBottom : r.T + (int)(32 * dpi)) + (int)(20 * dpi));
+        var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(6) };
+        t.Tick += (_, _) => { t.Stop(); n.Close(); };
+        t.Start();
+    }
+}
+
 public static class Text
 {
     public static string Time(long ms)

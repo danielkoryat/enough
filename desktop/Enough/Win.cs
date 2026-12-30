@@ -99,6 +99,13 @@ public static class Win
         SetWindowPos(cover, after, r.L, r.T, Math.Max(1, r.R - r.L), Math.Max(1, r.B - r.T), noActivate | showNow | (inPlace ? noOrder : 0));
     }
 
+    /// <summary>Moves a small window to the middle of <paramref name="r"/>, at height <paramref name="y"/>, above everything.</summary>
+    public static void MoveTopCenter(nint h, Rect r, int y)
+    {
+        var w = Bounds(h);
+        SetWindowPos(h, -1, (r.L + r.R - (w.R - w.L)) / 2, y, 0, 0, 0x10 | 0x1); // no focus, keep size
+    }
+
     public static bool BringToFront(nint h) { SetForegroundWindow(h); for (var i = 0; i < 10 && Foreground() != h; i++) Thread.Sleep(20); return Foreground() == h; }
     public static void Minimize(nint h) => ShowWindow(h, 6);
 

@@ -64,7 +64,7 @@ public class EditWindow : Window
         body.Children.Add(Ui.Card(Ui.Gap(Ui.Words("Limits", 16, true), 0, 8), always,
             Ui.Row(Ui.Words("Time per weekday"), daily), Ui.Row(Ui.Words("Time per weekend day"), weekend),
             Ui.Row(Ui.Words("Time in one go"), straight), Ui.Row(Ui.Words("Then block for"), rest), Ui.Row(Ui.Words("Pause before opening"), pause),
-            Ui.Gap(listen, 10), Ui.Words("If a video or podcast is playing, limits wait until it stops. Skipping is fine. Not for Shorts and Reels.", 13, soft: true)));
+            Ui.Gap(listen, 10), Ui.Words("If a video or podcast is playing, limits wait until it stops. Skipping is fine. Not on social sites, Shorts or Reels.", 13, soft: true)));
 
         var quiet = new CheckBox { Content = "Block at these hours every day", IsChecked = g.QuietOn };
         Stepper from = new(g.QuietStart, 0, 1439, 30, ":"), to = new(g.QuietEnd, 0, 1439, 30, ":");

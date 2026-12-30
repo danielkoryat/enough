@@ -69,6 +69,12 @@ public static partial class Catalog
     /// <summary>What is open: the video id on YouTube, so a jump inside a video is still the same video. Otherwise the address.</summary>
     public static string Page(string url) => Video().Match(url) is { Success: true } m ? m.Groups[1].Value : url;
 
+    static readonly string[] scrolls = ["Facebook", "Instagram", "LinkedIn", "X", "TikTok", "Reddit", "Threads", "Pinterest", "Snapchat"];
+
+    /// <summary>Places made for scrolling. Their clips have sound too, but that is not listening, so limits never wait there.</summary>
+    public static bool IsScrolling(string member) =>
+        member.StartsWith("feed:") || Services.Any(k => scrolls.Contains(k.Name) && (k.Sites.Contains(member) || k.Apps.Contains(member)));
+
     public static bool InFeed(string? url) => Match(url, Feeds.Select(f => f.Key)) != null;
 
     public static string Label(string member) =>

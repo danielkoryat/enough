@@ -118,7 +118,7 @@ trigger a block. The problem Enough solves is choosing and scrolling, not finish
 - It must start while the group is allowed, so playing something cannot open a block.
 - A silence of up to 5 minutes, a skip or a jump is still the same listening. Coming back while it still plays too.
 - Once past a limit, going back to browse, or picking another video on a website, brings the block.
-- Never for Shorts and Reels, always-blocked groups or a focus session. Time still counts toward the day.
+- Never on social sites and apps (their clips have sound too), Shorts and Reels, always-blocked groups or a focus session. Time still counts toward the day.
 - Can be switched off per group. Switching it on counts as making a rule easier.
 
 Known limits: the view ids of the YouTube app's video page (`Catalog.watchViews`) and Shorts are not confirmed on a current

@@ -159,6 +159,11 @@ class EngineTest {
         assertTrue(Engine.mustWait(g.copy(createdAt = 1, listen = false), g.copy(createdAt = 1), at(12)))
     }
 
+    @Test fun `sound on social sites is not listening`() {
+        listOf("instagram.com", "com.facebook.katana", "tiktok.com", "feed:youtube").forEach { assertTrue(it, Catalog.isScrolling(it)) }
+        listOf("youtube.com", Catalog.YOUTUBE, "netflix.com", "example.com").forEach { assertFalse(it, Catalog.isScrolling(it)) }
+    }
+
     @Test fun `hosts`() {
         assertEquals("m.facebook.com", Hosts.parse("https://m.facebook.com/x?y=instagram.com"))
         assertEquals("google.com", Hosts.parse("google.com/search?q=instagram.com"))
