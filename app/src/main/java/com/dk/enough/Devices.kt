@@ -1,0 +1,107 @@
+package com.dk.enough
+
+import org.json.JSONObject
+import java.security.SecureRandom
+import java.time.LocalDate
+import javax.crypto.Cipher
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.GCMParameterSpec
+import javax.crypto.spec.PBEKeySpec
+import javax.crypto.spec.SecretKeySpec
+
+// The same format as Devices.cs in the Windows app. Change them in both places.
+
+/** One day of limited apps and sites on one device. [by] uses names like "Instagram", so an app and its website add up. */
+data class DayUse(val by: Map<String, Long> = emptyMap(), val hours: Map<Int, Long> = emptyMap(), val opens: Int = 0, val away: Int = 0) {
+    val total get() = by.values.sum()
+}
+
+/** What one device shares with the other. */
+data class Device(val name: String, val at: Long, val days: Map<Long, DayUse>) {
+    fun day(d: Long) = days[d] ?: DayUse()
+
+    fun encode(): JSONObject = JSONObject().put("v", 1).put("name", name).put("at", at).put("days", JSONObject().apply {
+        days.forEach { (d, x) ->
+            put(LocalDate.ofEpochDay(d).toString(), JSONObject().put("by", JSONObject(x.by))
+                .put("hours", JSONObject(x.hours.mapKeys { it.key.toString() })).put("opens", x.opens).put("away", x.away))
+        }
+    })
+
+    companion object {
+        fun decode(o: JSONObject): Device {
+            fun longs(j: JSONObject) = j.keys().asSequence().associateWith { j.getLong(it) }
+            val days = o.getJSONObject("days")
+            return Device(o.getString("name"), o.getLong("at"), days.keys().asSequence().associate { d ->
+                val x = days.getJSONObject(d)
+                LocalDate.parse(d).toEpochDay() to DayUse(longs(x.getJSONObject("by")),
+                    longs(x.getJSONObject("hours")).mapKeys { it.key.toInt() }, x.getInt("opens"), x.getInt("away"))
+            })
+        }
+    }
+}
+
+/** Time in one app or website on both devices. */
+data class Both(val name: String, val phone: Long, val pc: Long) { val total get() = phone + pc }
+
+object Devices {
+    fun mine(s: State, name: String, now: Long, from: Long, label: (String) -> String): Device {
+        val days = s.days.values.flatMap { it.keys }.filter { it >= from }.toSet()
+        return Device(name, now, days.associateWith { d ->
+            val stats = s.days.values.mapNotNull { it[d] }
+            // Something in two groups is counted by both, but it was used once.
+            val by = mutableMapOf<String, Long>()
+            stats.forEach { x -> x.by.forEach { (m, ms) -> by[m] = maxOf(by[m] ?: 0, ms) } }
+            val hours = mutableMapOf<Int, Long>()
+            stats.forEach { x -> x.hours.forEach { (h, ms) -> hours.merge(h, ms, Long::plus) } }
+            DayUse(by.entries.groupBy({ label(it.key) }, { it.value }).mapValues { it.value.sum() }, hours, stats.sumOf { it.opens }, stats.sumOf { it.walkedAway })
+        })
+    }
+
+    /** Most used first. Under a minute in all is left out. */
+    fun services(phone: Device?, pc: Device?, days: LongRange): List<Both> {
+        fun sum(d: Device?) = days.flatMap { d?.day(it)?.by?.entries.orEmpty() }.groupBy({ it.key }, { it.value }).mapValues { it.value.sum() }
+        val a = sum(phone); val b = sum(pc)
+        return (a.keys + b.keys).map { Both(it, a[it] ?: 0, b[it] ?: 0) }.filter { it.total >= MIN }.sortedByDescending { it.total }
+    }
+
+    /** Change in time a day against the week before, or null with fewer than 3 full days on either side. Today is not finished, so it is left out. */
+    fun change(devices: List<Device>, today: Long): Double? {
+        // A device that was added this week would look like an increase, so only those with history count.
+        val old = devices.filter { d -> d.days.keys.any { it <= today - 10 } }
+        val first = old.minOfOrNull { it.days.keys.min() } ?: return null
+        fun average(r: LongRange) = r.filter { it >= first }.takeIf { it.size >= 3 }?.let { days -> days.sumOf { d -> old.sumOf { it.day(d).total } } / days.size.toDouble() }
+        val before = average(today - 13..today - 7) ?: return null
+        val now = average(today - 6..today - 1) ?: return null
+        return if (before < MIN) null else now / before - 1
+    }
+}
+
+/** The locked messages between the phone and the PC. The code shown on the phone is the only key, and it is never sent. */
+object Wire {
+    const val PORT = 47823
+    const val MAX = 2_000_000
+    private const val LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789" // No I, O, 0 or 1.
+    private val random = SecureRandom()
+
+    fun newCode() = (1..12).map { LETTERS[random.nextInt(LETTERS.length)] }.joinToString("")
+
+    fun key(code: String): ByteArray = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
+        .generateSecret(PBEKeySpec(code.toCharArray(), "enough-link-1".toByteArray(), 200_000, 256)).encoded
+
+    fun seal(key: ByteArray, text: String, about: ByteArray): ByteArray {
+        val nonce = ByteArray(12).also(random::nextBytes)
+        return nonce + cipher(Cipher.ENCRYPT_MODE, key, nonce, about).doFinal(text.toByteArray())
+    }
+
+    /** Throws when the key is wrong or anything was changed on the way. */
+    fun open(key: ByteArray, box: ByteArray, about: ByteArray): String =
+        String(cipher(Cipher.DECRYPT_MODE, key, box.copyOf(12), about).doFinal(box, 12, box.size - 12))
+
+    private fun cipher(mode: Int, key: ByteArray, nonce: ByteArray, about: ByteArray) = Cipher.getInstance("AES/GCM/NoPadding").apply {
+        init(mode, SecretKeySpec(key, "AES"), GCMParameterSpec(128, nonce)); updateAAD(about)
+    }
+
+    /** Ties an answer to its question, so an old answer cannot be used again. */
+    fun answerTo(question: ByteArray) = "phone".toByteArray() + question.copyOf(12)
+    val asking = "pc".toByteArray()
+}

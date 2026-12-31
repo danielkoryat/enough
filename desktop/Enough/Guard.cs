@@ -97,7 +97,7 @@ public class Guard(Store store, Dispatcher ui)
             var v = (s.LiveOf(g.Id), s.Stat(g.Id, day));
             if (!Engine.InVisit(v.Item1, now)) v = Engine.Enter(g, v.Item1, v.Item2, now);
             var (live, stat) = Engine.Tick(g, v.Item1, v.Item2, now, delta, listening?.Group == g.Id);
-            s.Put(g.Id, day, (live, stat.Plus(t.Member, delta)));
+            s.Put(g.Id, day, (live, stat.Plus(t.Member, DateTime.Now.Hour, delta)));
             warn = listening?.Group != g.Id && Engine.Remaining(g, v.Item1, v.Item2, now, weekend) > Engine.Min
                 && Engine.Remaining(g, live, stat, now, weekend) is > 0 and <= Engine.Min;
             return live.BreakUntil > now && v.Item1.BreakUntil <= now;

@@ -118,7 +118,7 @@ fun Onboarding() {
             item { Title("Let Enough see which app is open", "Enough uses Android's accessibility service to work. Please read what that means.") }
             item { Point("What it sees", "The name of the app in front, the address bar when a browser is open, and whether Reels or Shorts is on screen if you limit those.") }
             item { Point("What it does with it", "Counts your time, and covers the apps and sites you chose when a limit is reached.") }
-            item { Point("What it never does", "Read your messages, passwords or page content. It has no internet permission, so nothing leaves the phone unless you share a report yourself.") }
+            item { Point("What it never does", "Read your messages, passwords or page content. Nothing goes to the internet. Your times leave the phone only if you share a report or link your own PC.") }
             item { Text("In settings, tap Enough and turn it on, then come back here. If Android says the setting is restricted, open App info for Enough, tap the menu at the top right, and choose Allow restricted settings.",
                 fontSize = 15.sp, lineHeight = 21.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp)) }
         }

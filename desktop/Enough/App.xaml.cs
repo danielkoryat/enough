@@ -26,6 +26,7 @@ public partial class App : Application
 {
     public Store Store = null!;
     public Guard Guard = null!;
+    public Link Link = null!;
     Forms.NotifyIcon? tray;
     MainWindow? window;
     Mutex? single;
@@ -54,6 +55,8 @@ public partial class App : Application
         tray.MouseClick += (_, m) => { if (m.Button == Forms.MouseButtons.Left) Open(); };
 
         Guard.Start();
+        Link = new Link(Store);
+        Link.Start();
         if (!e.Args.Contains("--background") || !Store.Use(s => s.SetUp)) Open();
     }
 

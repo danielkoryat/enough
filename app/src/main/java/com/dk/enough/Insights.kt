@@ -68,7 +68,7 @@ object Insights {
         return at to (0..2).sumOf { h[(at + it) % 24] } / sum.toDouble()
     }
 
-    fun find(s: State, today: Long, phone: PhoneWeek?, hours: LongArray, name: (String) -> String): List<Insight> {
+    fun find(s: State, today: Long, phone: PhoneWeek?, hours: LongArray, services: List<Both> = emptyList(), name: (String) -> String): List<Insight> {
         val out = mutableListOf<Insight>()
         val limited = s.groups.flatMap { it.apps }.toSet()
         val week = s.groups.associateWith { g -> (today - 6..today).map { s.stat(g.id, it) } }
@@ -96,15 +96,20 @@ object Insights {
         val short = seen.count { it.ms < MIN }
         if (seen.size >= 20 && short >= seen.size * 0.4) out += Insight("Many quick checks",
             "$short of ${seen.size} visits to your limited apps lasted under a minute. That is usually habit, not need.")
-        val asked = all.sumOf { it.opens + it.walkedAway }
-        val away = all.sumOf { it.walkedAway }
+        val pcDays = (today - 6..today).mapNotNull { s.other?.days?.get(it) }
+        val away = all.sumOf { it.walkedAway } + pcDays.sumOf { it.away }
+        val asked = away + all.sumOf { it.opens } + pcDays.sumOf { it.opens }
         if (asked >= 10 && away >= asked * 0.2) out += Insight("The pause is working",
             "You turned back $away of $asked times when Enough asked what you came for.")
-        val by = seen.groupBy { it.pkg }.mapValues { (_, v) -> v.sumOf { it.ms } }
-        by.maxByOrNull { it.value }?.let { (p, ms) ->
-            val sum = by.values.sum()
-            if (by.size >= 2 && sum >= 60 * MIN && ms >= sum / 2) out += Insight("${name(p)} is most of it",
-                "${percent(ms, sum)} of the time in your limited apps. Cutting this one matters most.")
+        val sum = services.sumOf { it.total }
+        if (sum >= 60 * MIN) {
+            services.maxBy { it.total }.let {
+                if (services.size >= 2 && it.total >= sum / 2) out += Insight("${it.name} is most of it",
+                    "${percent(it.total, sum)} of your limited time. Cutting this one matters most.")
+            }
+            val pc = services.sumOf { it.pc }
+            if (pc > 0 && maxOf(pc, sum - pc) >= sum * 0.65) out += Insight("Most of it is on your ${if (pc * 2 > sum) "PC" else "phone"}",
+                "${percent(maxOf(pc, sum - pc), sum)} of your limited time. That is the place to be stricter.")
         }
         return out.take(4)
     }
@@ -144,6 +149,11 @@ object Report {
         if (hours.sum() >= MIN) {
             appendLine("\n## Limited apps by hour of day, total minutes, last 7 days")
             appendLine(hours.withIndex().filter { it.value >= MIN }.joinToString { "${clock(it.index * 60)}=${it.value / MIN}" })
+        }
+        s.other?.let { pc ->
+            val rows = pc.days.filter { it.key >= today - 29 && it.value.total >= MIN }.toSortedMap()
+            if (rows.isNotEmpty()) appendLine("\n## On my PC as well, minutes per day (not included above)")
+            rows.forEach { (d, x) -> appendLine("${date(d)}: ${x.total / MIN}, of which ${x.by.filterValues { it >= MIN }.toList().sortedByDescending { it.second }.joinToString { "${it.first} ${it.second / MIN}" }}") }
         }
         phone?.let { p ->
             appendLine("\n## Whole phone, average per day over ${"%.1f".format(java.util.Locale.ENGLISH, p.days)} days")

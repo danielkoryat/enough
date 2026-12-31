@@ -39,8 +39,13 @@ public record DayStat
     public int Breaks { get; init; }
     public int Extensions { get; init; }
     public Dictionary<string, long> By { get; init; } = [];
+    /// <summary>Per hour of the day. Counted since 0.2.</summary>
+    public Dictionary<int, long> Hours { get; init; } = [];
 
-    public DayStat Plus(string member, long ms) => this with { By = new(By) { [member] = By.GetValueOrDefault(member) + ms } };
+    public DayStat Plus(string member, int hour, long ms) => this with
+    {
+        By = new(By) { [member] = By.GetValueOrDefault(member) + ms }, Hours = new(Hours) { [hour] = Hours.GetValueOrDefault(hour) + ms },
+    };
 }
 
 public abstract record Verdict

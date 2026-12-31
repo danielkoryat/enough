@@ -19,7 +19,7 @@ testing the covers. `am force-stop` also switches the service off.
 
 ## Windows
 
-Same rules, separate budget: the phone and the PC do not share time, because neither goes online.
+Same rules, separate limits. The dashboards can be joined, see below.
 
 - `Engine.cs`: every rule, a copy of `Engine.kt`. Change both. Tests are in `EngineTests.cs`.
 - `Guard.cs`: finds what is in front, counts time and covers it. `Win.cs`: window calls and reading the address bar
@@ -31,3 +31,14 @@ Test: `dotnet test desktop/Enough.Tests`
 Build: `dotnet publish desktop/Enough -c Release -r win-x64 -p:SelfContained=false -p:PublishSingleFile=true -p:DebugType=none -o desktop/publish`
 Install: copy `Enough.exe` to `%LOCALAPPDATA%\Programs\Enough`. Needs the .NET 10 desktop runtime.
 Try it without touching real data: `Enough.exe --data <folder>`
+
+## Phone and PC together
+
+Progress on both apps shows the time of both devices once they are linked: on the phone tap "Link my PC", then type
+its 12-character code on the PC. Limits stay separate.
+
+- `Devices.kt` / `Devices.cs`: the shared format, the sums and the encryption. Change both. One test message is in both test suites.
+- `Link.kt`: the phone waits on TCP port 47823, only while linked, and answers only addresses on the home network.
+- `Link.cs`: the PC connects once a minute, so Windows Firewall needs no new rule. It finds the phone by mDNS (`_enough._tcp`).
+- What is sent: app and website names, minutes a day and an hour, opens and "not now" counts, last 30 days.
+  AES-256-GCM, with a key made from the code. Nothing goes to the internet and there is no server.

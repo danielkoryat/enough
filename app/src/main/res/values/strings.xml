@@ -1,4 +1,4 @@
 <resources>
     <string name="app_name">Enough</string>
-    <string name="service_description">Lets Enough see which app or website is open, so it can count your time and pause or block the ones you chose. It reads the address bar in browsers, and checks whether Reels or Shorts is on screen if you limit those. It does not read what is on the page. Enough has no internet access.</string>
+    <string name="service_description">Lets Enough see which app or website is open, so it can count your time and pause or block the ones you chose. It reads the address bar in browsers, and checks whether Reels or Shorts is on screen if you limit those. It does not read what is on the page. It sends nothing to the internet.</string>
 </resources>

@@ -19,6 +19,9 @@ data class State(
     val focusUntil: Long = 0,
     /** Average daily use before Enough, in ms. Only for groups where the phone had history. */
     val baseline: Map<String, Long> = emptyMap(),
+    /** The code that links this phone and the PC, and the last numbers from the PC. */
+    val linkCode: String? = null,
+    val other: Device? = null,
 ) {
     fun rt(id: String) = runtime[id] ?: Runtime()
     fun stat(id: String, day: Long) = days[id]?.get(day) ?: DayStat()
@@ -48,7 +51,7 @@ data class State(
         .put("runtime", obj(runtime) { JSONArray(listOf(it.sessionMs, it.lastSeenAt, if (it.gateOpen) 1 else 0, it.breakUntil, it.passUntil)) })
         .put("days", obj(days) { m -> obj(m.mapKeys { it.key.toString() }) { JSONArray(listOf(it.usedMs, it.opens, it.walkedAway, it.breaks, it.extensions, it.limitMin))
             .put(obj(it.by) { v -> v }).put(obj(it.hours.mapKeys { h -> h.key.toString() }) { v -> v }) } })
-        .put("baseline", obj(baseline) { it })
+        .put("baseline", obj(baseline) { it }).put("linkCode", linkCode).put("other", other?.encode())
         .toString()
 
     companion object {
@@ -78,6 +81,8 @@ data class State(
                     }.mapKeys { it.key.toLong() }
                 },
                 baseline = o.getJSONObject("baseline").map { m, k -> m.getLong(k) },
+                linkCode = o.optString("linkCode").ifEmpty { null },
+                other = o.optJSONObject("other")?.let(Device::decode),
             )
         }
 

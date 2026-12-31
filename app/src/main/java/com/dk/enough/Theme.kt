@@ -28,6 +28,10 @@ private val dark = darkColorScheme(
     outline = Color(0xFF84968E), outlineVariant = Color(0xFF34433D),
 )
 
+/** Phone and PC in charts. Checked for colour blindness together, on both backgrounds. */
+val phoneColor @Composable get() = if (isSystemInDarkTheme()) Color(0xFF2BA07E) else Color(0xFF12876A)
+val pcColor @Composable get() = if (isSystemInDarkTheme()) Color(0xFF9A85F0) else Color(0xFF7A5AD6)
+
 @Composable
 fun EnoughTheme(content: @Composable () -> Unit) =
     MaterialTheme(colorScheme = if (isSystemInDarkTheme()) dark else light, content = content)

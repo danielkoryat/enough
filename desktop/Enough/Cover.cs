@@ -190,5 +190,10 @@ public static class Text
         var m = Math.Max(0, ms) / Engine.Min;
         return m == 0 && ms > 0 ? "under 1 min" : m < 60 ? $"{m} min" : m % 60 == 0 ? $"{m / 60} h" : $"{m / 60} h {m % 60} min";
     }
+    public static string Ago(long at)
+    {
+        var ms = Store.Now - at;
+        return ms < 2 * Engine.Min ? "just now" : ms < 1440 * Engine.Min ? $"{Time(ms)} ago" : $"{ms / (1440 * Engine.Min)} d ago";
+    }
     public static string Times(int n) => n == 1 ? "once" : n == 2 ? "twice" : $"{n} times";
 }

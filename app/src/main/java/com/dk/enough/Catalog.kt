@@ -122,6 +122,9 @@ object Catalog {
         return rows.groupBy { it.packageName }.mapValues { (_, r) -> (r.sumOf { it.totalTimeInForeground } / days).toLong() }
     }
 
+    /** One name for a service's app and its website, so they add up. */
+    fun service(c: Context, member: String): String = known.find { member in it.apps || member in it.sites }?.name ?: label(c, member)
+
     fun label(c: Context, member: String): String =
         runCatching { c.packageManager.run { getApplicationLabel(getApplicationInfo(member, 0)).toString() } }.getOrNull()
             ?: feed(member)?.name ?: of(member)?.name ?: member

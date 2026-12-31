@@ -17,6 +17,11 @@ public class State
     /// <summary>Group id, then day number.</summary>
     public Dictionary<string, Dictionary<int, DayStat>> Days { get; set; } = [];
 
+    /// <summary>The code that links this PC and the phone, where the phone was last, and its numbers.</summary>
+    public string? LinkCode { get; set; }
+    public string? PhoneAddress { get; set; }
+    public Device? Phone { get; set; }
+
     public Live LiveOf(string id) => Live.GetValueOrDefault(id) ?? new();
     public DayStat Stat(string id, int day) => Days.GetValueOrDefault(id)?.GetValueOrDefault(day) ?? new();
     public void Put(string id, int day, (Live, DayStat) v)

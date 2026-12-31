@@ -78,6 +78,7 @@ fun rememberOnResume(read: (Context) -> Boolean): Boolean {
 private sealed interface Route {
     data object Tabs : Route
     data object Share : Route
+    data object Link : Route
     data class Edit(val group: Group, val isNew: Boolean) : Route
 }
 
@@ -115,9 +116,13 @@ private fun Main(s: State) {
                     BackHandler { route = Route.Tabs }
                     ShareReport(s) { route = Route.Tabs }
                 }
+                Route.Link -> {
+                    BackHandler { route = Route.Tabs }
+                    LinkPc(s) { route = Route.Tabs }
+                }
                 Route.Tabs -> when (tab) {
                     0 -> Today(s) { g -> route = Route.Edit(g ?: Group(id = "g${System.currentTimeMillis()}", name = ""), g == null) }
-                    1 -> Progress(s) { route = Route.Share }
+                    1 -> Progress(s, onLink = { route = Route.Link }) { route = Route.Share }
                     else -> You(s)
                 }
             }
@@ -140,9 +145,11 @@ private fun Today(s: State, open: (Group?) -> Unit) {
             val used = s.groups.sumOf { s.stat(it.id, day).usedMs }
             val away = s.groups.sumOf { s.stat(it.id, day).walkedAway }
             Column(Modifier.padding(top = 20.dp, bottom = 12.dp)) {
-                Text(minutes(used), fontSize = 44.sp, lineHeight = 48.sp, fontWeight = FontWeight.SemiBold)
+                val pc = s.other?.day(day)?.total ?: 0
+                Text(minutes(used + pc), fontSize = 44.sp, lineHeight = 48.sp, fontWeight = FontWeight.SemiBold)
+                if (pc > 0) Text("${minutes(used)} on this phone, ${minutes(pc)} on your PC", fontSize = 16.sp, modifier = Modifier.padding(bottom = 4.dp))
                 Text(
-                    if (away == 0) "in your limited apps today" else "in your limited apps today. You chose \"not now\" ${times(away)}.",
+                    if (away == 0) "on limited apps and websites today" else "on limited apps and websites today. You chose \"not now\" ${times(away)}.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 16.sp,
                 )
             }
@@ -286,7 +293,7 @@ private fun You(s: State) {
         }
         item { SettingRow("Open Digital Wellbeing", "Set up Bedtime mode and Focus mode") { openWellbeing(context) } }
         item {
-            Text("Everything stays on this phone. Enough has no internet permission, so it cannot send your data anywhere. The only way out is a report you share yourself.",
+            Text("Nothing goes to the internet. Your times leave this phone in two ways only: a report you share yourself, and your own PC if you link it. The PC gets them over your home network, locked with your code.",
                 color = c.onSurfaceVariant, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
         }
     }

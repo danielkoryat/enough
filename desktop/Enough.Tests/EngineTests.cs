@@ -188,7 +188,7 @@ public class EngineTests
         {
             var a = new Store(dir);
             Assert.False(a.SaveGroup("s", G));
-            a.Change(s => { s.Groups[0] = s.Groups[0] with { CreatedAt = 1 }; s.Put("s", 5, (new(1, 2, true, 3, 4), new DayStat { UsedMs = 9 }.Plus("x.com", 9))); });
+            a.Change(s => { s.Groups[0] = s.Groups[0] with { CreatedAt = 1 }; s.Put("s", 5, (new(1, 2, true, 3, 4), new DayStat { UsedMs = 9 }.Plus("x.com", 8, 9))); });
             Assert.True(a.SaveGroup("s", G with { DailyMin = 90 }));
             var b = new Store(dir);
             b.Use(s =>

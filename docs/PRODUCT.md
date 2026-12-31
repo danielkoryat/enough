@@ -78,7 +78,7 @@ AppBlock is strict, at about $30 a year. ScreenZen is free. Prices come from com
 6. **How firm:** *Gentle* always allows 5 more minutes after a 30-second wait. *Firm* allows it once a day. *Strict* never does. On Firm and Strict, loosening waits until 04:00. New groups can be corrected freely for one hour.
 
 **Left out on purpose:** streaks, points and shaming, which are the tricks we are helping people leave.
-Accounts, ads and internet access are out too. The app has no internet permission. The AI report leaves only when the user shares it, after seeing all of it.
+Accounts, ads and servers are out too. The phone app has Android's internet permission since 0.4, because Android asks for it even on a home network. It is used only to answer the user's own linked PC, encrypted. The AI report leaves only when the user shares it, after seeing all of it.
 
 ## 5. Is it working?
 
