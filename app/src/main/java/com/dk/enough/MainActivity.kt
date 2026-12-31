@@ -257,6 +257,13 @@ private fun GroupCard(g: Group, s: State, day: Long, now: Long, weekend: Boolean
                 else -> null
             }
             status?.let { Text(it, color = c.onSurfaceVariant, fontSize = 14.sp) }
+            val context = LocalContext.current
+            Devices.apps(stat) { Catalog.service(context, it) }.forEach { (name, ms, opens) ->
+                Row {
+                    Text(name, Modifier.weight(1f), fontSize = 15.sp)
+                    Text(minutes(ms) + if (opens > 0) ", opened ${times(opens)}" else "", color = c.onSurfaceVariant, fontSize = 15.sp)
+                }
+            }
             if (stat.neededMs >= MIN) Text("Plus ${minutes(stat.neededMs)} opened when needed", color = c.onSurfaceVariant, fontSize = 14.sp)
             s.pending[g.id]?.let {
                 Text(if (it.group == null) "Will be deleted tomorrow at 04:00" else "Your change starts tomorrow at 04:00", color = c.tertiary, fontSize = 14.sp)

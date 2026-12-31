@@ -45,11 +45,28 @@ public record DayStat
     public Dictionary<int, long> Hours { get; init; } = [];
     /// <summary>Time opened as needed during a block. It is in By and Hours, but not in UsedMs.</summary>
     public long NeededMs { get; init; }
+    /// <summary>Times each app or website was opened. Opens is for the whole group and only sets the length of the pause. Counted since 0.4.</summary>
+    public Dictionary<string, int> OpenBy { get; init; } = [];
+
+    public DayStat Opened(string member) => this with { OpenBy = new(OpenBy) { [member] = OpenBy.GetValueOrDefault(member) + 1 } };
 
     public DayStat Plus(string member, int hour, long ms) => this with
     {
         By = new(By) { [member] = By.GetValueOrDefault(member) + ms }, Hours = new(Hours) { [hour] = Hours.GetValueOrDefault(hour) + ms },
     };
+}
+
+/// <summary>Tells when an app or website is opened, and not just still open or back after a moment away.</summary>
+public class Visits
+{
+    readonly Dictionary<string, long> seen = [];
+
+    public bool Starts(string key, long now)
+    {
+        var going = seen.TryGetValue(key, out var last) && now - last is >= 0 and < Engine.VisitGap;
+        seen[key] = now;
+        return !going;
+    }
 }
 
 public abstract record Verdict

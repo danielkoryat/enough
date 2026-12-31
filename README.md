@@ -40,5 +40,5 @@ its 12-character code on the PC. Limits stay separate.
 - `Devices.kt` / `Devices.cs`: the shared format, the sums and the encryption. Change both. One test message is in both test suites.
 - `Link.kt`: the phone waits on TCP port 47823, only while linked, and answers only addresses on the home network.
 - `Link.cs`: the PC connects once a minute, so Windows Firewall needs no new rule. It finds the phone by mDNS (`_enough._tcp`).
-- What is sent: app and website names, minutes a day and an hour, opens and "not now" counts, last 30 days.
+- What is sent: app and website names, minutes a day and an hour, how often each was opened, "not now" counts, last 30 days.
   AES-256-GCM, with a key made from the code. Nothing goes to the internet and there is no server.

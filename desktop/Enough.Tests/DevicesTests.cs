@@ -36,6 +36,41 @@ public class DevicesTests
         Assert.Empty(Devices.Mine(s, "pc", 1, 10).Days);
     }
 
+    [Fact] public void Each_app_or_site_has_its_own_count_of_opens()
+    {
+        var v = new Visits();
+        Assert.Equal([true, false, false, true], new long[] { 0, 1000, 60_000, 120_000 }.Select(t => v.Starts("a", t)));
+        Assert.True(v.Starts("b", 120_500));
+        var stat = new DayStat { By = new() { ["linkedin"] = 3 * M } }.Opened("linkedin").Opened("linkedin").Opened("linkedin.com").Opened("x.com");
+        Assert.Equal([("LinkedIn", 3 * M, 3), ("X", 0, 1)], Devices.Apps(stat));
+        var s = new State();
+        s.Put("a", 9, (new(), stat));
+        s.Put("b", 9, (new(), new DayStat().Opened("x.com")));
+        var pc = Device.Decode(Devices.Mine(s, "pc", 1, 0).Encode());
+        var phone = new Device("p", 1, new() { [8] = new() { OpenBy = new() { ["X"] = 4 } } });
+        Assert.Equal([new Both("LinkedIn", 0, 3 * M, 3), new Both("X", 0, 0, 5)], Devices.Services(phone, pc, 3, 9));
+    }
+
+    [Fact] public void The_pause_counts_the_app_and_not_the_group()
+    {
+        var words = new List<string>();
+        var ui = new Thread(() =>
+        {
+            void Read(object o) { if (o is System.Windows.Controls.TextBlock t) words.Add(t.Text); if (o is System.Windows.DependencyObject d) foreach (var c in System.Windows.LogicalTreeHelper.GetChildren(d)) Read(c); }
+            var stat = new DayStat { Opens = 9, UsedMs = 5 * M }.Opened("instagram").Opened("instagram.com").Opened("facebook.com");
+            foreach (var label in new[] { "Instagram", "X" })
+            {
+                var c = new Cover(0, true, new() { Name = "Social", DailyMin = 20, WeekendMin = 20 }, label, new Verdict.Pause(6), stat, false, false);
+                Read(c); c.Close();
+            }
+        });
+        ui.SetApartmentState(ApartmentState.STA); ui.Start(); ui.Join();
+        Assert.Contains("Instagram: opened twice today", words);
+        Assert.Contains("X: first time today", words);
+        Assert.Contains("15 min left for Social", words);
+        Assert.DoesNotContain(words, w => w.Contains("9 times"));
+    }
+
     [Fact] public void Services_join_both_devices()
     {
         var r = Devices.Services(D((9, "X", 5), (9, "YouTube", 7)), D((9, "X", 6), (2, "Reddit", 50)), 3, 9);

@@ -34,6 +34,22 @@ class DevicesTest {
         assertTrue(Devices.mine(s, "p", 1, 10) { it }.days.isEmpty())
     }
 
+    @Test fun `each app or site has its own count of opens`() {
+        val v = Visits()
+        // Still open, away for a moment, really away.
+        assertEquals(listOf(true, false, false, true), listOf(0L, 1000L, 60_000L, 120_000L).map { v.starts("a", it) })
+        assertTrue(v.starts("b", 120_500))
+        val stat = DayStat(by = mapOf("app" to 3 * MIN)).opened("app").opened("app").opened("site").opened("x")
+        val name = { m: String -> if (m == "x") "X" else "LinkedIn" }
+        assertEquals(listOf(Triple("LinkedIn", 3 * MIN, 3), Triple("X", 0L, 1)), Devices.apps(stat, name))
+        val s = State(days = mapOf("a" to mapOf(9L to stat), "b" to mapOf(9L to DayStat().opened("x"))))
+        assertEquals(s, State.decode(s.encode()))
+        val phone = Devices.mine(s, "p", 1, 0, name)
+        assertEquals(phone, Device.decode(phone.encode()))
+        val pc = Device("pc", 1, mapOf(8L to DayUse(openBy = mapOf("X" to 4))))
+        assertEquals(listOf(Both("LinkedIn", 3 * MIN, 0, 3), Both("X", 0, 0, 5)), Devices.services(phone, pc, 3L..9L))
+    }
+
     @Test fun `services join both devices`() = assertEquals(listOf(Both("X", 5 * MIN, 6 * MIN), Both("YouTube", 7 * MIN, 0)),
         Devices.services(d(Triple(9L, "X", 5), Triple(9L, "YouTube", 7)), d(Triple(9L, "X", 6), Triple(2L, "Reddit", 50)), 3L..9L))
 

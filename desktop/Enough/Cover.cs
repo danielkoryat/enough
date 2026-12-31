@@ -33,9 +33,11 @@ public class Cover : Window
         if (v is Verdict.Pause p)
         {
             var limit = g.LimitFor(weekend);
-            var left = limit > 0 ? $", {Text.Time(Math.Max(0, limit * Engine.Min - stat.UsedMs))} left" : "";
+            // The count is for this app and its website. The time left is shared by the group.
+            var opens = stat.OpenBy.Where(o => Catalog.Label(o.Key) == label).Sum(o => o.Value);
             panel.Children.Add(Line("What did you come for?", 30, ink, true));
-            panel.Children.Add(Line($"{g.Name}: {(stat.Opens == 0 ? "first time today" : $"opened {Text.Times(stat.Opens)} today")}{left}", 16, soft));
+            panel.Children.Add(Line($"{label}: {(opens == 0 ? "first time today" : $"opened {Text.Times(opens)} today")}", 18, ink));
+            if (limit > 0) panel.Children.Add(Line($"{Text.Time(Math.Max(0, limit * Engine.Min - stat.UsedMs))} left for {g.Name}", 16, soft));
             panel.Children.Add(Press("Not now", true, () => Leave?.Invoke()));
             var go = Press("", false, () => Go?.Invoke());
             panel.Children.Add(go);

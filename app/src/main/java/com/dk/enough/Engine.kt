@@ -56,7 +56,11 @@ data class DayStat(
     val hours: Map<Int, Long> = emptyMap(),
     /** Time opened as needed during a block. It is in [by] and [hours], but not in [usedMs]. */
     val neededMs: Long = 0,
+    /** Times each app or website was opened. [opens] is for the whole group and only sets the length of the pause. Counted since 0.6. */
+    val openBy: Map<String, Int> = emptyMap(),
 ) {
+    fun opened(member: String) = copy(openBy = openBy + (member to (openBy[member] ?: 0) + 1))
+
     fun plus(member: String, hour: Int, ms: Long) = copy(
         by = by + (member to (by[member] ?: 0) + ms), hours = hours + (hour to (hours[hour] ?: 0) + ms))
 
@@ -72,6 +76,16 @@ sealed interface Verdict {
 }
 
 const val MIN = 60_000L
+
+/** Tells when an app or website is opened, and not just still open or back after a moment away. */
+class Visits {
+    private val seen = mutableMapOf<String, Long>()
+
+    fun starts(key: String, now: Long): Boolean {
+        val last = seen.put(key, now)
+        return last == null || now - last !in 0 until Engine.VISIT_GAP
+    }
+}
 
 /** All the rules. No Android and no clock in here, so every rule can be tested. */
 object Engine {

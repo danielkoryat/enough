@@ -83,7 +83,7 @@ fun Progress(s: State, onLink: () -> Unit, onShare: () -> Unit) {
             }
         }
         if (services.isNotEmpty()) item {
-            Panel("Where the time goes") { services.take(6).forEach { ServiceBar(it, services.first().total, pc != null) } }
+            Panel("Where the time goes") { services.forEach { ServiceBar(it, services.first().total.coerceAtLeast(1), pc != null) } }
         }
         item {
             val found = Insights.find(s, today, phone, allHours, services, name)
@@ -103,7 +103,6 @@ fun Progress(s: State, onLink: () -> Unit, onShare: () -> Unit) {
             Panel(if (pc == null) g.name else "${g.name} on this phone") {
                 WeekBars(days)
                 Row {
-                    Count("${days.sumOf { it.second.opens }}", "opened")
                     Count("${days.sumOf { it.second.walkedAway }}", "\"not now\"")
                     Count("${days.sumOf { it.second.breaks }}", "breaks")
                     Count("${days.sumOf { it.second.extensions }}", "extra time")
@@ -276,8 +275,9 @@ private fun ServiceBar(x: Both, max: Long, both: Boolean) = Column(verticalArran
         if (x.phone >= MIN) Box(Modifier.weight(x.phone.toFloat()).fillMaxHeight().background(phoneColor, RoundedCornerShape(3.dp)))
         if (x.pc >= MIN) Box(Modifier.weight(x.pc.toFloat()).fillMaxHeight().background(pcColor, RoundedCornerShape(3.dp)))
     }
-    if (both) Text(if (x.pc < MIN) "Phone only" else if (x.phone < MIN) "PC only" else "Phone ${minutes(x.phone)}, PC ${minutes(x.pc)}",
-        fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val where = if (!both || x.total < MIN) null else if (x.pc < MIN) "phone only" else if (x.phone < MIN) "PC only" else "phone ${minutes(x.phone)}, PC ${minutes(x.pc)}"
+    val words = listOfNotNull(if (x.opens > 0) "opened ${times(x.opens)}" else null, where).joinToString(" · ")
+    if (words != "") Text(words.replaceFirstChar { it.uppercase() }, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable

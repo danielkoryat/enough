@@ -144,7 +144,8 @@ object Report {
             val by = rows.flatMap { it.third.by.entries }.groupBy({ it.key }, { it.value }).mapValues { it.value.sum() }.filterValues { it >= MIN }
             if (by.isNotEmpty()) {
                 appendLine("\n## Minutes per limited app or website, same days")
-                by.toList().sortedByDescending { it.second }.forEach { (m, ms) -> appendLine("- ${name(m)}: ${ms / MIN}") }
+                val opened = rows.flatMap { it.third.openBy.entries }.groupBy({ it.key }, { it.value }).mapValues { it.value.sum() }
+                by.toList().sortedByDescending { it.second }.forEach { (m, ms) -> appendLine("- ${name(m)}: ${ms / MIN}" + (opened[m]?.let { ", opened $it times" } ?: "")) }
             }
         }
         if (hours.sum() >= MIN) {
@@ -154,7 +155,7 @@ object Report {
         s.other?.let { pc ->
             val rows = pc.days.filter { it.key >= today - 29 && it.value.total >= MIN }.toSortedMap()
             if (rows.isNotEmpty()) appendLine("\n## On my PC as well, minutes per day (not included above)")
-            rows.forEach { (d, x) -> appendLine("${date(d)}: ${x.total / MIN}, of which ${x.by.filterValues { it >= MIN }.toList().sortedByDescending { it.second }.joinToString { "${it.first} ${it.second / MIN}" }}") }
+            rows.forEach { (d, x) -> appendLine("${date(d)}: ${x.total / MIN}, of which ${x.by.filterValues { it >= MIN }.toList().sortedByDescending { it.second }.joinToString { "${it.first} ${it.second / MIN}" + (x.openBy[it.first]?.let { n -> " (opened $n times)" } ?: "") }}") }
         }
         phone?.let { p ->
             appendLine("\n## Whole phone, average per day over ${"%.1f".format(java.util.Locale.ENGLISH, p.days)} days")

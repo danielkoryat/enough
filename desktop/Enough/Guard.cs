@@ -15,6 +15,7 @@ public class Guard(Store store, Dispatcher ui)
     readonly AddressReader addresses = new();
     readonly Dictionary<nint, Shown> covers = [];
     readonly AutoResetEvent wake = new(false);
+    readonly Visits visits = new();
     Listening? listening;
     long lastTick, lastSave;
 
@@ -104,10 +105,12 @@ public class Guard(Store store, Dispatcher ui)
     void CountNeeded(Target t, int day, long now, long delta, long until)
     {
         var id = t.Group.Id;
+        var starts = visits.Starts(id + t.Member, now);
         store.Use(s =>
         {
             var stat = s.Stat(id, day);
-            s.Put(id, day, (s.LiveOf(id), (stat with { NeededMs = stat.NeededMs + delta }).Plus(t.Member, DateTime.Now.Hour, delta)));
+            var next = (stat with { NeededMs = stat.NeededMs + delta }).Plus(t.Member, DateTime.Now.Hour, delta);
+            s.Put(id, day, (s.LiveOf(id), starts ? next.Opened(t.Member) : next));
             return 0;
         });
         var left = until - now;
@@ -119,12 +122,14 @@ public class Guard(Store store, Dispatcher ui)
         var g = t.Group;
         var weekend = Store.IsWeekend(day);
         var warn = false;
+        var starts = visits.Starts(g.Id + t.Member, now);
         var blocked = store.Use(s =>
         {
             var v = (s.LiveOf(g.Id), s.Stat(g.Id, day));
             if (!Engine.InVisit(v.Item1, now)) v = Engine.Enter(g, v.Item1, v.Item2, now);
             var (live, stat) = Engine.Tick(g, v.Item1, v.Item2, now, delta, listening?.Group == g.Id);
-            s.Put(g.Id, day, (live, stat.Plus(t.Member, DateTime.Now.Hour, delta)));
+            var next = stat.Plus(t.Member, DateTime.Now.Hour, delta);
+            s.Put(g.Id, day, (live, starts ? next.Opened(t.Member) : next));
             warn = listening?.Group != g.Id && Engine.Remaining(g, v.Item1, v.Item2, now, weekend) > Engine.Min
                 && Engine.Remaining(g, live, stat, now, weekend) is > 0 and <= Engine.Min;
             return live.BreakUntil > now && v.Item1.BreakUntil <= now;

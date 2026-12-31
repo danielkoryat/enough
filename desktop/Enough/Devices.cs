@@ -14,6 +14,8 @@ public record DayUse
     public Dictionary<int, long> Hours { get; init; } = [];
     public int Opens { get; init; }
     public int Away { get; init; }
+    /// <summary>Times each was opened, with the same names. Missing from versions before 0.4.</summary>
+    public Dictionary<string, int> OpenBy { get; init; } = [];
     [System.Text.Json.Serialization.JsonIgnore] public long Total => By.Values.Sum();
 }
 
@@ -35,8 +37,8 @@ public record Device(string Name, long At, Dictionary<int, DayUse> Days)
     }
 }
 
-/// <summary>Time in one app or website on both devices.</summary>
-public record Both(string Name, long Phone, long Pc) { public long Total => Phone + Pc; }
+/// <summary>Time in one app or website on both devices, and how often it was opened on them together.</summary>
+public record Both(string Name, long Phone, long Pc, int Opens = 0) { public long Total => Phone + Pc; }
 
 public record Insight(string Title, string Body);
 
@@ -55,18 +57,27 @@ public static class Devices
                     .GroupBy(x => Catalog.Label(x.Key)).ToDictionary(g => g.Key, g => g.Sum(x => x.Ms)),
                 Hours = stats.SelectMany(x => x.Hours).GroupBy(h => h.Key).ToDictionary(g => g.Key, g => g.Sum(h => h.Value)),
                 Opens = stats.Sum(x => x.Opens), Away = stats.Sum(x => x.WalkedAway),
+                OpenBy = stats.SelectMany(x => x.OpenBy).GroupBy(b => b.Key).Select(g => (g.Key, N: g.Max(b => b.Value)))
+                    .GroupBy(x => Catalog.Label(x.Key)).ToDictionary(g => g.Key, g => g.Sum(x => x.N)),
             };
         }));
     }
 
-    /// <summary>Most used first. Under a minute in all is left out.</summary>
+    /// <summary>One group's day on this PC, app by app.</summary>
+    public static List<(string Name, long Ms, int Opens)> Apps(DayStat s) => s.By.Keys.Union(s.OpenBy.Keys).GroupBy(Catalog.Label)
+        .Select(g => (Name: g.Key, Ms: g.Sum(m => s.By.GetValueOrDefault(m)), Opens: g.Sum(m => s.OpenBy.GetValueOrDefault(m))))
+        .Where(x => x.Ms >= Engine.Min || x.Opens > 0).OrderByDescending(x => x.Ms).ToList();
+
+    /// <summary>Most used first. Under a minute in all is left out, unless it was opened.</summary>
     public static List<Both> Services(Device? phone, Device? pc, int from, int to)
     {
         Dictionary<string, long> Sum(Device? d) => Enumerable.Range(from, to - from + 1).SelectMany(n => d?.Day(n).By.ToList() ?? [])
             .GroupBy(b => b.Key).ToDictionary(g => g.Key, g => g.Sum(b => b.Value));
         var (a, b) = (Sum(phone), Sum(pc));
-        return a.Keys.Union(b.Keys).Select(n => new Both(n, a.GetValueOrDefault(n), b.GetValueOrDefault(n)))
-            .Where(x => x.Total >= Engine.Min).OrderByDescending(x => x.Total).ToList();
+        var opens = new[] { phone, pc }.OfType<Device>().SelectMany(d => Enumerable.Range(from, to - from + 1).SelectMany(n => d.Day(n).OpenBy))
+            .GroupBy(o => o.Key).ToDictionary(g => g.Key, g => g.Sum(o => o.Value));
+        return a.Keys.Union(b.Keys).Union(opens.Keys).Select(n => new Both(n, a.GetValueOrDefault(n), b.GetValueOrDefault(n), opens.GetValueOrDefault(n)))
+            .Where(x => x.Total >= Engine.Min || x.Opens > 0).OrderByDescending(x => x.Total).ToList();
     }
 
     public static long[] Hours(Device? d, int from, int to)

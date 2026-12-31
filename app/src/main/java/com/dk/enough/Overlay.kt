@@ -45,7 +45,7 @@ import kotlinx.coroutines.delay
 import java.util.Date
 
 sealed interface Cover {
-    data class Pause(val group: Group, val label: String, val seconds: Int, val stat: DayStat, val limitMin: Int) : Cover
+    data class Pause(val group: Group, val label: String, val seconds: Int, val stat: DayStat, val limitMin: Int, val key: String) : Cover
     data class Blocked(
         val group: Group, val label: String, val reason: Reason, val until: Long,
         val canExtend: Boolean, val why: String, val alternatives: List<String>,
@@ -200,9 +200,10 @@ private fun PauseScreen(c: Cover.Pause, onLeave: () -> Unit, onGo: () -> Unit) {
         Spacer(Modifier.height(40.dp))
         Text("What did you come for?", color = Cv.text, fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
         Spacer(Modifier.height(12.dp))
-        val opens = when (c.stat.opens) { 0 -> "First time today"; 1 -> "Opened once today"; else -> "Opened ${c.stat.opens} times today" }
-        val time = if (c.limitMin > 0) ", ${minutes(c.limitMin * MIN - c.stat.usedMs)} left" else ""
-        Text("${c.group.name}: ${opens.lowercase()}$time", color = Cv.dim, fontSize = 16.sp, textAlign = TextAlign.Center)
+        // The count is for this app and its website. The time left is shared by the group.
+        val opens = c.stat.openBy.filterKeys { Catalog.key(it) == c.key }.values.sum()
+        Text(if (opens == 0) "${c.label}: first time today" else "${c.label}: opened ${times(opens)} today", color = Cv.text, fontSize = 18.sp, textAlign = TextAlign.Center)
+        if (c.limitMin > 0) Text("${minutes(c.limitMin * MIN - c.stat.usedMs)} left for ${c.group.name}", Modifier.padding(top = 4.dp), color = Cv.dim, fontSize = 16.sp, textAlign = TextAlign.Center)
     }
 }
 

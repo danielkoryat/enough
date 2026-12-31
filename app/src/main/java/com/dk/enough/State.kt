@@ -52,7 +52,7 @@ data class State(
         .put("pending", obj(pending) { p -> JSONObject().put("day", p.fromDay).apply { p.group?.let { put("group", enc(it)) } } })
         .put("runtime", obj(runtime) { JSONArray(listOf(it.sessionMs, it.lastSeenAt, if (it.gateOpen) 1 else 0, it.breakUntil, it.passUntil)) })
         .put("days", obj(days) { m -> obj(m.mapKeys { it.key.toString() }) { JSONArray(listOf(it.usedMs, it.opens, it.walkedAway, it.breaks, it.extensions, it.limitMin))
-            .put(obj(it.by) { v -> v }).put(obj(it.hours.mapKeys { h -> h.key.toString() }) { v -> v }).put(it.neededMs) } })
+            .put(obj(it.by) { v -> v }).put(obj(it.hours.mapKeys { h -> h.key.toString() }) { v -> v }).put(it.neededMs).put(obj(it.openBy) { v -> v }) } })
         .put("openUntil", obj(openUntil) { it })
         .put("baseline", obj(baseline) { it }).put("linkCode", linkCode).put("other", other?.encode())
         .toString()
@@ -81,6 +81,7 @@ data class State(
                             it.optJSONObject(6)?.map { b, k2 -> b.getLong(k2) }.orEmpty(),
                             it.optJSONObject(7)?.map { b, k2 -> b.getLong(k2) }.orEmpty().mapKeys { h -> h.key.toInt() },
                             it.optLong(8),
+                            it.optJSONObject(9)?.map { b, k2 -> b.getInt(k2) }.orEmpty(),
                         ) }
                     }.mapKeys { it.key.toLong() }
                 },

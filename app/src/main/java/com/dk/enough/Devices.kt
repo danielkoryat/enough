@@ -12,7 +12,9 @@ import javax.crypto.spec.SecretKeySpec
 // The same format as Devices.cs in the Windows app. Change them in both places.
 
 /** One day of limited apps and sites on one device. [by] uses names like "Instagram", so an app and its website add up. */
-data class DayUse(val by: Map<String, Long> = emptyMap(), val hours: Map<Int, Long> = emptyMap(), val opens: Int = 0, val away: Int = 0) {
+data class DayUse(val by: Map<String, Long> = emptyMap(), val hours: Map<Int, Long> = emptyMap(), val opens: Int = 0, val away: Int = 0,
+    /** Times each was opened, with the same names. Missing from versions before 0.6. */
+    val openBy: Map<String, Int> = emptyMap()) {
     val total get() = by.values.sum()
 }
 
@@ -23,7 +25,7 @@ data class Device(val name: String, val at: Long, val days: Map<Long, DayUse>) {
     fun encode(): JSONObject = JSONObject().put("v", 1).put("name", name).put("at", at).put("days", JSONObject().apply {
         days.forEach { (d, x) ->
             put(LocalDate.ofEpochDay(d).toString(), JSONObject().put("by", JSONObject(x.by))
-                .put("hours", JSONObject(x.hours.mapKeys { it.key.toString() })).put("opens", x.opens).put("away", x.away))
+                .put("hours", JSONObject(x.hours.mapKeys { it.key.toString() })).put("opens", x.opens).put("away", x.away).put("openBy", JSONObject(x.openBy)))
         }
     })
 
@@ -34,14 +36,15 @@ data class Device(val name: String, val at: Long, val days: Map<Long, DayUse>) {
             return Device(o.getString("name"), o.getLong("at"), days.keys().asSequence().associate { d ->
                 val x = days.getJSONObject(d)
                 LocalDate.parse(d).toEpochDay() to DayUse(longs(x.getJSONObject("by")),
-                    longs(x.getJSONObject("hours")).mapKeys { it.key.toInt() }, x.getInt("opens"), x.getInt("away"))
+                    longs(x.getJSONObject("hours")).mapKeys { it.key.toInt() }, x.getInt("opens"), x.getInt("away"),
+                    x.optJSONObject("openBy")?.let(::longs).orEmpty().mapValues { it.value.toInt() })
             })
         }
     }
 }
 
-/** Time in one app or website on both devices. */
-data class Both(val name: String, val phone: Long, val pc: Long) { val total get() = phone + pc }
+/** Time in one app or website on both devices, and how often it was opened on them together. */
+data class Both(val name: String, val phone: Long, val pc: Long, val opens: Int = 0) { val total get() = phone + pc }
 
 object Devices {
     fun mine(s: State, name: String, now: Long, from: Long, label: (String) -> String): Device {
@@ -51,17 +54,26 @@ object Devices {
             // Something in two groups is counted by both, but it was used once.
             val by = mutableMapOf<String, Long>()
             stats.forEach { x -> x.by.forEach { (m, ms) -> by[m] = maxOf(by[m] ?: 0, ms) } }
+            val openBy = mutableMapOf<String, Int>()
+            stats.forEach { x -> x.openBy.forEach { (m, n) -> openBy[m] = maxOf(openBy[m] ?: 0, n) } }
             val hours = mutableMapOf<Int, Long>()
             stats.forEach { x -> x.hours.forEach { (h, ms) -> hours.merge(h, ms, Long::plus) } }
-            DayUse(by.entries.groupBy({ label(it.key) }, { it.value }).mapValues { it.value.sum() }, hours, stats.sumOf { it.opens }, stats.sumOf { it.walkedAway })
+            DayUse(by.entries.groupBy({ label(it.key) }, { it.value }).mapValues { it.value.sum() }, hours, stats.sumOf { it.opens }, stats.sumOf { it.walkedAway },
+                openBy.entries.groupBy({ label(it.key) }, { it.value }).mapValues { it.value.sum() })
         })
     }
 
-    /** Most used first. Under a minute in all is left out. */
+    /** One group's day on this device, app by app: name, time and times opened. */
+    fun apps(stat: DayStat, label: (String) -> String): List<Triple<String, Long, Int>> = (stat.by.keys + stat.openBy.keys).groupBy(label)
+        .map { (n, m) -> Triple(n, m.sumOf { stat.by[it] ?: 0 }, m.sumOf { stat.openBy[it] ?: 0 }) }
+        .filter { it.second >= MIN || it.third > 0 }.sortedByDescending { it.second }
+
+    /** Most used first. Under a minute in all is left out, unless it was opened. */
     fun services(phone: Device?, pc: Device?, days: LongRange): List<Both> {
         fun sum(d: Device?) = days.flatMap { d?.day(it)?.by?.entries.orEmpty() }.groupBy({ it.key }, { it.value }).mapValues { it.value.sum() }
         val a = sum(phone); val b = sum(pc)
-        return (a.keys + b.keys).map { Both(it, a[it] ?: 0, b[it] ?: 0) }.filter { it.total >= MIN }.sortedByDescending { it.total }
+        val n = days.flatMap { d -> listOfNotNull(phone, pc).flatMap { it.day(d).openBy.entries } }.groupBy({ it.key }, { it.value }).mapValues { it.value.sum() }
+        return (a.keys + b.keys + n.keys).map { Both(it, a[it] ?: 0, b[it] ?: 0, n[it] ?: 0) }.filter { it.total >= MIN || it.opens > 0 }.sortedByDescending { it.total }
     }
 
     /** Change in time a day against the week before, or null with fewer than 3 full days on either side. Today is not finished, so it is left out. */

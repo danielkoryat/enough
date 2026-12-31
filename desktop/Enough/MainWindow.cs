@@ -142,7 +142,7 @@ public class MainWindow : Window
             s.Groups.Select(g => (g, stat: s.Stat(g.Id, day), live: s.LiveOf(g.Id))).ToList(),
             s.Pending.ToDictionary(), s.FocusUntil, s.Phone?.Day(day).Total ?? 0, Link.Mine(s).Day(day).Total));
         // Redraw only when something visible changed, so a click is never lost.
-        var look = string.Join("|", groups.Select(x => $"{x.g.GetHashCode()} {x.stat.UsedMs / Engine.Min} {x.stat.UsedMs > 0} {x.stat.NeededMs / Engine.Min} {x.stat.WalkedAway} {Math.Max(0, x.live.BreakUntil - now) / Engine.Min} {x.live.BreakUntil > now}"))
+        var look = string.Join("|", groups.Select(x => $"{x.g.GetHashCode()} {x.stat.UsedMs / Engine.Min} {x.stat.UsedMs > 0} {x.stat.NeededMs / Engine.Min} {x.stat.WalkedAway} {x.stat.OpenBy.Values.Sum()} {string.Join(',', x.stat.By.Values.Select(v => v / Engine.Min))} {Math.Max(0, x.live.BreakUntil - now) / Engine.Min} {x.live.BreakUntil > now}"))
             + $"|{pending.Count}|{day}|{(focus > now ? (focus - now) / 1000 : 0)}|{endAskedAt > 0}|{phone / Engine.Min}";
         if (look == lastLook) return;
         lastLook = look;
@@ -189,6 +189,8 @@ public class MainWindow : Window
                 parts.Add(Ui.Words(x.live.BreakUntil > now ? $"On a break until {DateTimeOffset.FromUnixTimeMilliseconds(x.live.BreakUntil).LocalDateTime:HH:mm}"
                     : g.StraightMin > 0 ? $"Up to {g.StraightMin} min straight, then a {g.BreakMin} min break" : "No straight-use limit", soft: true));
             }
+            foreach (var a in Devices.Apps(x.stat))
+                parts.Add(Ui.Gap(Ui.Row(Ui.Words(a.Name), Ui.Words(Text.Time(a.Ms) + (a.Opens > 0 ? $", opened {Text.Times(a.Opens)}" : ""), soft: true)), 6));
             if (x.stat.NeededMs >= Engine.Min) parts.Add(Ui.Words($"Plus {Text.Time(x.stat.NeededMs)} opened when needed", soft: true));
             if (pending.TryGetValue(g.Id, out var p))
                 parts.Add(Ui.Gap(Ui.Row(Ui.Words(p.Group == null ? "Will be deleted tomorrow at 04:00" : "Easier rules start tomorrow at 04:00", soft: true),
@@ -211,7 +213,7 @@ public class MainWindow : Window
         var (pc, phone, linked, groups) = app.Store.Use(s => (Link.Mine(s), s.Phone, s.LinkCode != null,
             s.Groups.Select(g => (g.Name, Week: Enumerable.Range(from, 7).Select(d => s.Stat(g.Id, d)).ToList())).ToList()));
         var both = phone != null;
-        var look = $"{day}|{picked}|{linkSays}|{linking}|{askAddress}|{linked}|{pc.Days.Values.Sum(d => d.Total) / Engine.Min}|{phone?.At / (5 * Engine.Min)}|{phone?.Days.Values.Sum(d => d.Total) / Engine.Min}|{(both ? Text.Ago(phone!.At) : "")}";
+        var look = $"{day}|{picked}|{linkSays}|{linking}|{askAddress}|{linked}|{pc.Days.Values.Sum(d => d.Total) / Engine.Min}|{pc.Days.Values.Sum(d => d.OpenBy.Values.Sum())}|{phone?.Days.Values.Sum(d => d.OpenBy.Values.Sum())}|{phone?.At / (5 * Engine.Min)}|{phone?.Days.Values.Sum(d => d.Total) / Engine.Min}|{(both ? Text.Ago(phone!.At) : "")}";
         if (look == lastLook) return;
         lastLook = look;
         Tabs();
@@ -238,7 +240,7 @@ public class MainWindow : Window
 
         var use = Devices.Services(phone, pc, from, day);
         if (use.Count > 0)
-            body.Children.Add(Ui.Card([Ui.Words("Where the time goes", 17, true), .. use.Take(6).Select(u => Charts.Service(u, use[0].Total, both))]));
+            body.Children.Add(Ui.Card([Ui.Words("Where the time goes", 17, true), .. use.Select(u => Charts.Service(u, Math.Max(1, use[0].Total), both))]));
 
         var found = Devices.Find(phone, pc, day);
         body.Children.Add(Ui.Card([Ui.Words("What stands out", 17, true), .. found.Count == 0
@@ -257,7 +259,7 @@ public class MainWindow : Window
         foreach (var (name, days) in groups.Where(g => g.Week.Any(d => d.UsedMs > 0 || d.WalkedAway > 0)))
         {
             var row = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1, Margin = new(0, 10, 0, 0) };
-            foreach (var (n, what) in new[] { (Text.Time(days.Sum(d => d.UsedMs)), "in 7 days"), ($"{days.Sum(d => d.Opens)}", "opened"), ($"{days.Sum(d => d.WalkedAway)}", "\"not now\""), ($"{days.Sum(d => d.Breaks)}", "breaks"), ($"{days.Sum(d => d.Extensions)}", "extra time") })
+            foreach (var (n, what) in new[] { (Text.Time(days.Sum(d => d.UsedMs)), "in 7 days"), ($"{days.Sum(d => d.WalkedAway)}", "\"not now\""), ($"{days.Sum(d => d.Breaks)}", "breaks"), ($"{days.Sum(d => d.Extensions)}", "extra time") })
             {
                 var c = new StackPanel();
                 c.Children.Add(Ui.Words(n, 17, true)); c.Children.Add(Ui.Words(what, 13, soft: true));

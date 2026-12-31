@@ -86,7 +86,9 @@ static class Charts
         var time = Ui.Words(Text.Time(u.Total), 15, true);
         p.Children.Add(Ui.Gap(Ui.Row(Ui.Words(u.Name, 15), time), 0, 4));
         p.Children.Add(Part([(u.Phone / (double)most, Ui.Green), (u.Pc / (double)most, Violet)], 9, new(0, 0, 0, 4), false));
-        if (both) p.Children.Add(Ui.Words(u.Pc < Engine.Min ? "Phone only" : u.Phone < Engine.Min ? "PC only" : $"Phone {Text.Time(u.Phone)}, PC {Text.Time(u.Pc)}", 13, soft: true));
+        var where = !both || u.Total < Engine.Min ? "" : u.Pc < Engine.Min ? "phone only" : u.Phone < Engine.Min ? "PC only" : $"phone {Text.Time(u.Phone)}, PC {Text.Time(u.Pc)}";
+        var words = string.Join(" · ", new[] { u.Opens > 0 ? $"opened {Text.Times(u.Opens)}" : "", where }.Where(w => w != ""));
+        if (words != "") p.Children.Add(Ui.Words(char.ToUpper(words[0]) + words[1..], 13, soft: true));
         return p;
     }
 

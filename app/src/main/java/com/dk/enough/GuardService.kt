@@ -32,6 +32,7 @@ class GuardService : AccessibilityService() {
         packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)
             .map { it.activityInfo.packageName }.toSet() - "com.android.settings"
     }
+    private val visits = Visits()
     private var lastTick = 0L
     private var leavingUntil = 0L
     private var settleUntil = 0L
@@ -136,11 +137,12 @@ class GuardService : AccessibilityService() {
 
     private fun count(t: Target, day: Long, now: Long, delta: Long, weekend: Boolean) {
         val g = t.group
+        val starts = visits.starts(g.id + t.member, now)
         Store.updateOften { s ->
             var v = s.rt(g.id) to s.stat(g.id, day)
             if (!Engine.inVisit(v.first, now)) v = Engine.enter(g, v.first, v.second, now)
             val (rt, stat) = Engine.tick(g, v.first, v.second, now, delta, weekend, hears(g))
-            s.with(g.id, day, rt to stat.plus(t.member, LocalTime.now().hour, delta))
+            s.with(g.id, day, rt to stat.plus(t.member, LocalTime.now().hour, delta).let { if (starts) it.opened(t.member) else it })
         }
         if (hears(g)) return // The limit will wait, so do not warn about it.
         val left = Engine.remaining(g, Store.now.rt(g.id), Store.now.stat(g.id, day), now, weekend) ?: return
@@ -152,7 +154,8 @@ class GuardService : AccessibilityService() {
 
     private fun countNeeded(t: Target, day: Long, now: Long, delta: Long) {
         val id = t.group.id
-        Store.updateOften { s -> s.with(id, day, s.rt(id) to s.stat(id, day).let { it.copy(neededMs = it.neededMs + delta) }.plus(t.member, LocalTime.now().hour, delta)) }
+        val starts = visits.starts(id + t.member, now)
+        Store.updateOften { s -> s.with(id, day, s.rt(id) to s.stat(id, day).let { it.copy(neededMs = it.neededMs + delta) }.plus(t.member, LocalTime.now().hour, delta).let { if (starts) it.opened(t.member) else it }) }
         val left = Store.now.openUntil.getValue(Catalog.key(t.member)) - now
         if (left <= MIN && left + delta > MIN) overlay.notice("1 minute left in ${t.label}")
     }
@@ -196,7 +199,7 @@ class GuardService : AccessibilityService() {
         pausedGroup = t.group.id
         val g = t.group
         overlay.show(
-            Cover.Pause(g, t.label, v.seconds, Store.now.stat(g.id, day), g.limitFor(Store.isWeekend())),
+            Cover.Pause(g, Catalog.service(this, t.member), v.seconds, Store.now.stat(g.id, day), g.limitFor(Store.isWeekend()), Catalog.key(t.member)),
             onLeave = { walkedAway(); leave(t) },
             onGo = {
                 pausedGroup = null
