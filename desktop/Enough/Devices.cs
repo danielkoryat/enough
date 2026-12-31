@@ -40,10 +40,27 @@ public record Device(string Name, long At, Dictionary<int, DayUse> Days)
 /// <summary>Time in one app or website on both devices, and how often it was opened on them together.</summary>
 public record Both(string Name, long Phone, long Pc, int Opens = 0) { public long Total => Phone + Pc; }
 
+/// <summary>What the cover says about today: one app, and its whole group, on both devices. OtherAt is when the phone was last heard, or null.</summary>
+public record Seen(string Name, int Opens, long Ms, long GroupMs, long? OtherAt)
+{
+    /// <summary>Before 0.4 the time of an app was counted but not its opens.</summary>
+    public string Opened => Opens > 0 ? Text.Times(Opens) : Ms > 0 ? "at least once" : "first time";
+}
+
 public record Insight(string Title, string Body);
 
 public static class Devices
 {
+    public static Seen Seen(string name, Group g, DayStat s, Device? other, int day)
+    {
+        var there = other?.Day(day) ?? new();
+        var names = g.Apps.Concat(g.Sites).Concat(s.By.Keys).Select(Catalog.Label).ToHashSet();
+        return new(name,
+            s.OpenBy.Where(o => Catalog.Label(o.Key) == name).Sum(o => o.Value) + there.OpenBy.GetValueOrDefault(name),
+            s.By.Where(b => Catalog.Label(b.Key) == name).Sum(b => b.Value) + there.By.GetValueOrDefault(name),
+            s.By.Values.Sum() + there.By.Where(b => names.Contains(b.Key)).Sum(b => b.Value), other?.At);
+    }
+
     public static Device Mine(State s, string name, long now, int from)
     {
         var days = s.Days.Values.SelectMany(d => d.Keys).Where(d => d >= from).Distinct();

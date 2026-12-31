@@ -51,24 +51,28 @@ public class DevicesTests
         Assert.Equal([new Both("LinkedIn", 0, 3 * M, 3), new Both("X", 0, 0, 5)], Devices.Services(phone, pc, 3, 9));
     }
 
-    [Fact] public void The_pause_counts_the_app_and_not_the_group()
+    [Fact] public void The_cover_adds_both_devices()
     {
         var words = new List<string>();
         var ui = new Thread(() =>
         {
             void Read(object o) { if (o is System.Windows.Controls.TextBlock t) words.Add(t.Text); if (o is System.Windows.DependencyObject d) foreach (var c in System.Windows.LogicalTreeHelper.GetChildren(d)) Read(c); }
             var stat = new DayStat { Opens = 9, UsedMs = 5 * M }.Opened("instagram").Opened("instagram.com").Opened("facebook.com");
-            foreach (var label in new[] { "Instagram", "X" })
+            var g = new Group { Name = "Social", DailyMin = 20, WeekendMin = 20, Sites = ["instagram.com", "x.com", "linkedin.com", "facebook.com"] };
+            stat = stat with { By = new() { ["instagram.com"] = 5 * M } };
+            var phone = new Device("p", Store.Now, new() { [9] = new() { By = new() { ["Instagram"] = 2 * M, ["LinkedIn"] = 4 * M, ["YouTube"] = 50 * M }, OpenBy = new() { ["Instagram"] = 3 } } });
+            foreach (var label in new[] { "Instagram", "X", "LinkedIn" })
             {
-                var c = new Cover(0, true, new() { Name = "Social", DailyMin = 20, WeekendMin = 20 }, label, new Verdict.Pause(6), stat, false, false);
+                Verdict v = label == "X" ? new Verdict.Blocked(Reason.Break, Store.Now + M) : new Verdict.Pause(6);
+                var c = new Cover(0, true, g, label, v, stat, false, false, () => Devices.Seen(label, g, stat, phone, 9));
                 Read(c); c.Close();
             }
         });
         ui.SetApartmentState(ApartmentState.STA); ui.Start(); ui.Join();
-        Assert.Contains("Instagram: opened twice today", words);
-        Assert.Contains("X: first time today", words);
-        Assert.Contains("15 min left for Social", words);
-        Assert.DoesNotContain(words, w => w.Contains("9 times"));
+        string After(string what) => words[words.IndexOf(what) - 1]; // The value is docked first.
+        Assert.Equal(("5 times", "7 min", "11 min"), (After("Instagram opened"), After("Time on Instagram"), After("Time on all Social")));
+        Assert.Equal(("first time", "at least once"), (After("X opened"), After("LinkedIn opened")));
+        Assert.Contains("15 min left for Social on this PC", words);
     }
 
     [Fact] public void Services_join_both_devices()

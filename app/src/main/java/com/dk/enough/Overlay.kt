@@ -45,12 +45,13 @@ import kotlinx.coroutines.delay
 import java.util.Date
 
 sealed interface Cover {
-    data class Pause(val group: Group, val label: String, val seconds: Int, val stat: DayStat, val limitMin: Int, val key: String) : Cover
+    data class Pause(val group: Group, val label: String, val seconds: Int, val stat: DayStat, val limitMin: Int, val seen: Seen) : Cover
     data class Blocked(
         val group: Group, val label: String, val reason: Reason, val until: Long,
         val canExtend: Boolean, val why: String, val alternatives: List<String>,
         /** The name of an app that can be opened when needed, and the minutes used that way today in its group. */
         val need: String? = null, val neededMin: Long = 0,
+        val seen: Seen,
     ) : Cover
 }
 
@@ -181,6 +182,22 @@ private fun countdown(key: Any?, seconds: Int): Int {
     return left
 }
 
+/** Today's opens and time for this app, and the time of its whole group. */
+@Composable
+private fun Facts(x: Seen, g: Group) {
+    Column(Modifier.fillMaxWidth().background(Cv.soft, RoundedCornerShape(16.dp)).padding(horizontal = 18.dp, vertical = 14.dp), Arrangement.spacedBy(8.dp)) {
+        listOf("${x.name} opened" to x.opened, "Time on ${x.name}" to minutes(x.ms), "Time on all ${g.name}" to minutes(x.groupMs)).forEach { (what, value) ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(what, Modifier.weight(1f), color = Cv.dim, fontSize = 16.sp)
+                Text(value, Modifier.padding(start = 12.dp), color = Cv.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+    val old = x.otherAt != null && System.currentTimeMillis() - x.otherAt > 10 * MIN
+    Text(if (x.otherAt == null) "Today" else "Today, phone and PC together" + if (old) ". PC heard ${ago(x.otherAt)}" else "",
+        Modifier.padding(top = 8.dp), color = Cv.dim, fontSize = 14.sp, textAlign = TextAlign.Center)
+}
+
 @Composable
 private fun PauseScreen(c: Cover.Pause, onLeave: () -> Unit, onGo: () -> Unit) {
     val left = countdown(c.group.id, c.seconds)
@@ -200,10 +217,10 @@ private fun PauseScreen(c: Cover.Pause, onLeave: () -> Unit, onGo: () -> Unit) {
         Spacer(Modifier.height(40.dp))
         Text("What did you come for?", color = Cv.text, fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
         Spacer(Modifier.height(12.dp))
-        // The count is for this app and its website. The time left is shared by the group.
-        val opens = c.stat.openBy.filterKeys { Catalog.key(it) == c.key }.values.sum()
-        Text(if (opens == 0) "${c.label}: first time today" else "${c.label}: opened ${times(opens)} today", color = Cv.text, fontSize = 18.sp, textAlign = TextAlign.Center)
-        if (c.limitMin > 0) Text("${minutes(c.limitMin * MIN - c.stat.usedMs)} left for ${c.group.name}", Modifier.padding(top = 4.dp), color = Cv.dim, fontSize = 16.sp, textAlign = TextAlign.Center)
+        Facts(c.seen, c.group)
+        // Each device has its own limit.
+        if (c.limitMin > 0) Text("${minutes(c.limitMin * MIN - c.stat.usedMs)} left for ${c.group.name}" + if (c.seen.otherAt != null) " on this phone" else "",
+            Modifier.padding(top = 12.dp), color = Cv.dim, fontSize = 16.sp, textAlign = TextAlign.Center)
     }
 }
 
@@ -257,12 +274,14 @@ private fun BlockedScreen(c: Cover.Blocked, onLeave: () -> Unit, onNeed: (Int) -
         } else if (c.reason != Reason.ALWAYS) {
             Text("Back at $at", color = Cv.accent, fontSize = 22.sp)
         }
+        Spacer(Modifier.height(24.dp))
+        Facts(c.seen, c.group)
         if (c.why.isNotBlank()) {
-            Spacer(Modifier.height(32.dp))
+            Spacer(Modifier.height(24.dp))
             Text("You wanted this for: ${c.why}", color = Cv.text, fontSize = 17.sp, textAlign = TextAlign.Center)
         }
         if (c.alternatives.isNotEmpty()) {
-            Spacer(Modifier.height(32.dp))
+            Spacer(Modifier.height(24.dp))
             Text("Instead, you could", color = Cv.dim, fontSize = 15.sp)
             c.alternatives.forEach {
                 Text(it, color = Cv.text, fontSize = 18.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 10.dp))

@@ -46,7 +46,22 @@ data class Device(val name: String, val at: Long, val days: Map<Long, DayUse>) {
 /** Time in one app or website on both devices, and how often it was opened on them together. */
 data class Both(val name: String, val phone: Long, val pc: Long, val opens: Int = 0) { val total get() = phone + pc }
 
+/** What the cover says about today: one app, and its whole group, on both devices. [otherAt] is when the other device was last heard, or null. */
+data class Seen(val name: String, val opens: Int, val ms: Long, val groupMs: Long, val otherAt: Long?) {
+    /** Before 0.6 the time of an app was counted but not its opens. */
+    val opened get() = if (opens > 0) times(opens) else if (ms > 0) "at least once" else "first time"
+}
+
 object Devices {
+    fun seen(name: String, g: Group, stat: DayStat, other: Device?, day: Long, label: (String) -> String): Seen {
+        val there = other?.day(day) ?: DayUse()
+        val names = (g.apps + g.sites + stat.by.keys).map(label).toSet()
+        return Seen(name,
+            stat.openBy.filterKeys { label(it) == name }.values.sum() + (there.openBy[name] ?: 0),
+            stat.by.filterKeys { label(it) == name }.values.sum() + (there.by[name] ?: 0),
+            stat.by.values.sum() + there.by.filterKeys { it in names }.values.sum(), other?.at)
+    }
+
     fun mine(s: State, name: String, now: Long, from: Long, label: (String) -> String): Device {
         val days = s.days.values.flatMap { it.keys }.filter { it >= from }.toSet()
         return Device(name, now, days.associateWith { d ->

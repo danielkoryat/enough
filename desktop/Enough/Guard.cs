@@ -17,6 +17,8 @@ public class Guard(Store store, Dispatcher ui)
     readonly AutoResetEvent wake = new(false);
     readonly Visits visits = new();
     Listening? listening;
+    /// <summary>Something limited is being opened, so the numbers of both devices should be fresh.</summary>
+    public event Action? Opening;
     long lastTick, lastSave;
 
     public void Start() => new Thread(Run) { IsBackground = true, Name = "guard" }.Start();
@@ -113,6 +115,7 @@ public class Guard(Store store, Dispatcher ui)
             s.Put(id, day, (s.LiveOf(id), starts ? next.Opened(t.Member) : next));
             return 0;
         });
+        if (starts) Opening?.Invoke();
         var left = until - now;
         if (left <= Engine.Min && left + delta > Engine.Min) ui.BeginInvoke(() => Notice.Over(t.Window, t.Top, $"1 minute left in {Catalog.Label(t.Member)}"));
     }
@@ -134,6 +137,7 @@ public class Guard(Store store, Dispatcher ui)
                 && Engine.Remaining(g, live, stat, now, weekend) is > 0 and <= Engine.Min;
             return live.BreakUntil > now && v.Item1.BreakUntil <= now;
         });
+        if (starts) Opening?.Invoke();
         if (warn) ui.BeginInvoke(() => Notice.Over(t.Window, t.Top, $"1 minute left in {g.Name}"));
         if (!blocked) return;
         store.Save(); // A break must survive a restart.
@@ -149,10 +153,12 @@ public class Guard(Store store, Dispatcher ui)
             if (same) { covers[t.Window] = old with { Target = t }; ui.Invoke(() => old.Cover.Follow(t.Top)); return; }
             Uncover(t.Window, left: false);
         }
+        Opening?.Invoke();
         var stat = store.Use(s => s.Stat(t.Group.Id, day));
         ui.Invoke(() =>
         {
-            var c = new Cover(t.Window, t.Site, t.Group, Catalog.Label(t.Member), v, stat, Store.IsWeekend(day), Engine.CanNeed(t.Group, Catalog.Key(t.Member)));
+            var c = new Cover(t.Window, t.Site, t.Group, Catalog.Label(t.Member), v, stat, Store.IsWeekend(day), Engine.CanNeed(t.Group, Catalog.Key(t.Member)),
+                () => store.Use(s => Devices.Seen(Catalog.Label(t.Member), t.Group, s.Stat(t.Group.Id, day), s.LinkCode == null ? null : s.Phone, day)));
             c.Leave += () => Task.Run(() => Close(t));
             c.Go += () => Go(t, v, day);
             c.Need += m =>

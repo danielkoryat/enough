@@ -56,6 +56,7 @@ public partial class App : Application
 
         Guard.Start();
         Link = new Link(Store);
+        Guard.Opening += Link.Hurry;
         Link.Start();
         if (!e.Args.Contains("--background") || !Store.Use(s => s.SetUp)) Open();
     }

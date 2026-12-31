@@ -8,12 +8,16 @@ namespace Enough;
 
 public enum LinkResult { Ok, NotFound, Refused }
 
-/// <summary>Swaps the last month of totals with the linked phone, once a minute, over the home network only.</summary>
+/// <summary>Swaps the last month of totals with the linked phone, once a minute and whenever something is opened here, over the home network only.</summary>
 public class Link(Store store)
 {
     readonly SemaphoreSlim one = new(1);
     (string Code, byte[] Key)? key;
     DateTime searched;
+    readonly SemaphoreSlim soon = new(0, 1);
+
+    /// <summary>Swap now and not only at the next minute, because something was just opened.</summary>
+    public void Hurry() { try { soon.Release(); } catch (SemaphoreFullException) { } }
 
     public void Start() => Task.Run(async () =>
     {
@@ -21,7 +25,7 @@ public class Link(Store store)
         {
             try { if (store.Use(s => s.LinkCode) is { } code) await Swap(code, null, false); }
             catch (Exception e) { Log.Write(e); }
-            await Task.Delay(TimeSpan.FromMinutes(1));
+            await soon.WaitAsync(TimeSpan.FromMinutes(1));
         }
     });
 

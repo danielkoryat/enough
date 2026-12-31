@@ -50,6 +50,19 @@ class DevicesTest {
         assertEquals(listOf(Both("LinkedIn", 3 * MIN, 0, 3), Both("X", 0, 0, 5)), Devices.services(phone, pc, 3L..9L))
     }
 
+    @Test fun `the cover adds both devices`() {
+        val g = Group("s", "Social", apps = setOf("li.app"), sites = setOf("linkedin.com", "facebook.com"))
+        val name = { m: String -> if (m == "facebook.com") "Facebook" else "LinkedIn" }
+        val stat = DayStat(by = mapOf("li.app" to 3 * MIN)).opened("li.app")
+        val pc = Device("pc", 77, mapOf(9L to DayUse(mapOf("LinkedIn" to 4 * MIN, "Facebook" to 9 * MIN, "YouTube" to 50 * MIN), openBy = mapOf("LinkedIn" to 2, "YouTube" to 8))))
+        assertEquals(Seen("LinkedIn", 3, 7 * MIN, 16 * MIN, 77), Devices.seen("LinkedIn", g, stat, pc, 9, name))
+        // Opened only on the PC is not the first time, also when the PC did not count opens yet.
+        assertEquals("twice", Devices.seen("LinkedIn", g, DayStat(), pc, 9, name).opened)
+        assertEquals("at least once", Devices.seen("Facebook", g, DayStat(), pc, 9, name).opened)
+        assertEquals("first time", Devices.seen("LinkedIn", g, DayStat(), pc, 10, name).opened)
+        assertEquals(Seen("LinkedIn", 1, 3 * MIN, 3 * MIN, null), Devices.seen("LinkedIn", g, stat, null, 9, name))
+    }
+
     @Test fun `services join both devices`() = assertEquals(listOf(Both("X", 5 * MIN, 6 * MIN), Both("YouTube", 7 * MIN, 0)),
         Devices.services(d(Triple(9L, "X", 5), Triple(9L, "YouTube", 7)), d(Triple(9L, "X", 6), Triple(2L, "Reddit", 50)), 3L..9L))
 

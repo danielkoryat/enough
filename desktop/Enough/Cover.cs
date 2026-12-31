@@ -20,7 +20,7 @@ public class Cover : Window
     readonly DispatcherTimer second = new() { Interval = TimeSpan.FromSeconds(1) };
     int fromTop;
 
-    public Cover(nint target, bool site, Group g, string label, Verdict v, DayStat stat, bool weekend, bool canNeed)
+    public Cover(nint target, bool site, Group g, string label, Verdict v, DayStat stat, bool weekend, bool canNeed, Func<Seen> seen)
     {
         this.target = target;
         WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; ShowInTaskbar = false; ShowActivated = false;
@@ -33,11 +33,10 @@ public class Cover : Window
         if (v is Verdict.Pause p)
         {
             var limit = g.LimitFor(weekend);
-            // The count is for this app and its website. The time left is shared by the group.
-            var opens = stat.OpenBy.Where(o => Catalog.Label(o.Key) == label).Sum(o => o.Value);
             panel.Children.Add(Line("What did you come for?", 30, ink, true));
-            panel.Children.Add(Line($"{label}: {(opens == 0 ? "first time today" : $"opened {Text.Times(opens)} today")}", 18, ink));
-            if (limit > 0) panel.Children.Add(Line($"{Text.Time(Math.Max(0, limit * Engine.Min - stat.UsedMs))} left for {g.Name}", 16, soft));
+            panel.Children.Add(Facts(g, seen));
+            // Each device has its own limit.
+            if (limit > 0) panel.Children.Add(Line($"{Text.Time(Math.Max(0, limit * Engine.Min - stat.UsedMs))} left for {g.Name}{(seen().OtherAt == null ? "" : " on this PC")}", 16, soft));
             panel.Children.Add(Press("Not now", true, () => Leave?.Invoke()));
             var go = Press("", false, () => Go?.Invoke());
             panel.Children.Add(go);
@@ -64,6 +63,7 @@ public class Cover : Window
                 Reason.Daily => $"You used the {Text.Time(g.LimitFor(weekend) * Engine.Min)} you set for {g.Name}. It opens again at {until:HH:mm}.",
                 _ => $"{g.Name} opens again at {until:HH:mm}.",
             }, 16, soft));
+            panel.Children.Add(Facts(g, seen));
             panel.Children.Add(Press(close, true, () => Leave?.Invoke()));
             if (canNeed)
             {
@@ -138,6 +138,35 @@ public class Cover : Window
             b.Content = ready; b.IsEnabled = true;
         };
         second.Tick += tick;
+    }
+
+    /// <summary>Today's opens and time for this app, and the time of its whole group. Follows new numbers from the phone while it is shown.</summary>
+    StackPanel Facts(Group g, Func<Seen> seen)
+    {
+        var rows = new StackPanel();
+        var note = Line("", 13, soft);
+        var values = new List<TextBlock>();
+        foreach (var what in new[] { $"{seen().Name} opened", $"Time on {seen().Name}", $"Time on all {g.Name}" })
+        {
+            var (name, value) = (Line(what, 16, soft), Line("", 16, ink, true));
+            name.TextAlignment = TextAlignment.Left; name.Margin = value.Margin = new(0, 4, 0, 4);
+            var row = new DockPanel();
+            DockPanel.SetDock(value, Dock.Right);
+            row.Children.Add(value); row.Children.Add(name);
+            values.Add(value); rows.Children.Add(row);
+        }
+        void Fill()
+        {
+            var x = seen();
+            (values[0].Text, values[1].Text, values[2].Text) = (x.Opened, Text.Time(x.Ms), Text.Time(x.GroupMs));
+            note.Text = x.OtherAt is not { } at ? "Today" : "Today, phone and PC together" + (Store.Now - at > 10 * Engine.Min ? $". Phone heard {Text.Ago(at)}" : "");
+        }
+        Fill();
+        second.Tick += (_, _) => Fill();
+        var all = new StackPanel { Margin = new(0, 8, 0, 0) };
+        all.Children.Add(new Border { Child = rows, Background = raised, CornerRadius = new(14), Padding = new(18, 8, 18, 8), Margin = new(0, 0, 0, 8) });
+        all.Children.Add(note);
+        return all;
     }
 
     static TextBlock Line(string text, double size, Brush color, bool bold = false) => new()

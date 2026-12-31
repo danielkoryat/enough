@@ -195,11 +195,14 @@ class GuardService : AccessibilityService() {
         Catalog.watchViews.any { id -> root.findAccessibilityNodeInfosByViewId("${Catalog.YOUTUBE}:id/$id").any { it.isVisibleToUser } }
     }
 
+    private fun seen(t: Target, day: Long) =
+        Devices.seen(Catalog.service(this, t.member), t.group, Store.now.stat(t.group.id, day), Store.now.other, day) { Catalog.service(this, it) }
+
     private fun showPause(t: Target, v: Verdict.Pause, day: Long) {
         pausedGroup = t.group.id
         val g = t.group
         overlay.show(
-            Cover.Pause(g, Catalog.service(this, t.member), v.seconds, Store.now.stat(g.id, day), g.limitFor(Store.isWeekend()), Catalog.key(t.member)),
+            Cover.Pause(g, Catalog.service(this, t.member), v.seconds, Store.now.stat(g.id, day), g.limitFor(Store.isWeekend()), seen(t, day)),
             onLeave = { walkedAway(); leave(t) },
             onGo = {
                 pausedGroup = null
@@ -217,7 +220,7 @@ class GuardService : AccessibilityService() {
         val g = t.group
         overlay.show(
             Cover.Blocked(g, t.label, v.reason, v.until, Engine.canExtend(g, Store.now.stat(g.id, day)), Store.now.why, Store.now.alternatives,
-                Catalog.key(t.member).takeIf { Engine.canNeed(g, it) }?.let { Catalog.service(this, t.member) }, Store.now.stat(g.id, day).neededMs / MIN),
+                Catalog.key(t.member).takeIf { Engine.canNeed(g, it) }?.let { Catalog.service(this, t.member) }, Store.now.stat(g.id, day).neededMs / MIN, seen(t, day)),
             onLeave = { leave(t) },
             onNeed = { m ->
                 Store.update { s -> s.copy(openUntil = s.openUntil + (Catalog.key(t.member) to System.currentTimeMillis() + m * MIN)) }
