@@ -9,17 +9,18 @@ namespace Enough;
 /// <summary>The pause or block screen that lies over one window. A browser's tabs and address bar stay usable.</summary>
 public class Cover : Window
 {
-    static readonly Brush back = Paint("#102A23"), ink = Paint("#FFFFFF"), soft = Paint("#A9C4BA"), mint = Paint("#80DEBF"), dark = Paint("#06251C");
+    static readonly Brush back = Paint("#102A23"), ink = Paint("#FFFFFF"), soft = Paint("#A9C4BA"), mint = Paint("#80DEBF"), dark = Paint("#06251C"), raised = Paint("#1F4A3D");
     static Brush Paint(string c) { var b = (Brush)new BrushConverter().ConvertFromString(c)!; b.Freeze(); return b; }
 
     public event Action? Leave, Go;
+    public event Action<int>? Need;
 
     readonly nint target;
     readonly DispatcherTimer follow = new() { Interval = TimeSpan.FromMilliseconds(60) };
     readonly DispatcherTimer second = new() { Interval = TimeSpan.FromSeconds(1) };
     int fromTop;
 
-    public Cover(nint target, bool site, Group g, string label, Verdict v, DayStat stat, bool weekend)
+    public Cover(nint target, bool site, Group g, string label, Verdict v, DayStat stat, bool weekend, bool canNeed)
     {
         this.target = target;
         WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; ShowInTaskbar = false; ShowActivated = false;
@@ -62,8 +63,23 @@ public class Cover : Window
                 _ => $"{g.Name} opens again at {until:HH:mm}.",
             }, 16, soft));
             panel.Children.Add(Press(close, true, () => Leave?.Invoke()));
+            if (canNeed)
+            {
+                var ask = Line($"I need {label} for", 16, ink); ask.Margin = new(0, 22, 0, 4);
+                panel.Children.Add(ask);
+                var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
+                foreach (var m in Engine.NeedMin)
+                {
+                    var b2 = Press($"{m} min", false, () => Need?.Invoke(m), shape: true);
+                    b2.Width = 120; b2.Margin = new(5, 6, 5, 6);
+                    row.Children.Add(b2);
+                }
+                panel.Children.Add(row);
+                row.Margin = new(0, 0, 0, 8);
+                panel.Children.Add(Line($"Only {label} opens." + (stat.NeededMs >= Engine.Min ? $" {Text.Time(stat.NeededMs)} so far today." : ""), 13, soft));
+            }
             // A focus session is ended from the main window, and an always-blocked group has no time to extend.
-            if (b.Reason is not (Reason.Always or Reason.Focus) && Engine.CanExtend(g, stat))
+            else if (b.Reason is not (Reason.Always or Reason.Focus) && Engine.CanExtend(g, stat))
             {
                 Button more = null!;
                 var asked = false;
@@ -129,12 +145,12 @@ public class Cover : Window
         TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new(0, 0, 0, 10),
     };
 
-    static Button Press(string text, bool main, Action act)
+    static Button Press(string text, bool main, Action act, bool shape = false)
     {
         // Drawn here, so the cover looks the same in every Windows theme.
         var face = new FrameworkElementFactory(typeof(Border));
         face.SetValue(Border.CornerRadiusProperty, new CornerRadius(24));
-        face.SetValue(Border.BackgroundProperty, main ? mint : Brushes.Transparent);
+        face.SetValue(Border.BackgroundProperty, main ? mint : shape ? raised : Brushes.Transparent);
         var words = new FrameworkElementFactory(typeof(ContentPresenter));
         words.SetValue(HorizontalAlignmentProperty, HorizontalAlignment.Center);
         words.SetValue(VerticalAlignmentProperty, VerticalAlignment.Center);

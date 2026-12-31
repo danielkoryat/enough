@@ -22,6 +22,9 @@ public class State
     public string? PhoneAddress { get; set; }
     public Device? Phone { get; set; }
 
+    /// <summary>Until when something blocked is open because it is needed. Keys are from Catalog.Key.</summary>
+    public Dictionary<string, long> OpenUntil { get; set; } = [];
+
     public Live LiveOf(string id) => Live.GetValueOrDefault(id) ?? new();
     public DayStat Stat(string id, int day) => Days.GetValueOrDefault(id)?.GetValueOrDefault(day) ?? new();
     public void Put(string id, int day, (Live, DayStat) v)

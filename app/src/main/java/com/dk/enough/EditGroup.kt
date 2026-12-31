@@ -161,6 +161,18 @@ fun EditGroup(start: Group, isNew: Boolean, pending: Pending?, onBack: () -> Uni
                     Switch(g.listen, null)
                 }
             }
+            val members = (g.apps + g.sites).filterNot { it.startsWith("feed:") }.distinctBy(Catalog::key)
+            if (members.isNotEmpty()) {
+                item {
+                    Section("Easy to open when needed")
+                    Text("While blocked, these can still be opened for 5, 15 or 30 minutes. The rest stays blocked, and that time does not use the limit.",
+                        fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                items(members, key = { "easy:$it" }) { m ->
+                    val k = Catalog.key(m)
+                    CheckRow(Catalog.service(context, m), null, k in g.easy) { on -> g = g.copy(easy = if (on) g.easy + k else g.easy - k) }
+                }
+            }
             item { Section("Before opening") }
             item { Stepper("Pause for", g.pauseSec, pauseSteps, "sec", hint = PAUSE_HINT) { g = g.copy(pauseSec = it) } }
             item { Section("Quiet hours") }

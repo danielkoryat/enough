@@ -20,6 +20,8 @@ public record Group
     public bool Always { get; init; }
     /// <summary>Never covered in the middle of something that is playing. See Listening.</summary>
     public bool Listen { get; init; } = true;
+    /// <summary>Services or apps that can still be opened for a few minutes while blocked. See Engine.IsNeeded.</summary>
+    public HashSet<string> Easy { get; init; } = ["LinkedIn"];
     public bool QuietOn { get; init; }
     public int QuietStart { get; init; } = 22 * 60 + 30; // minute of day
     public int QuietEnd { get; init; } = 7 * 60;
@@ -41,6 +43,8 @@ public record DayStat
     public Dictionary<string, long> By { get; init; } = [];
     /// <summary>Per hour of the day. Counted since 0.2.</summary>
     public Dictionary<int, long> Hours { get; init; } = [];
+    /// <summary>Time opened as needed during a block. It is in By and Hours, but not in UsedMs.</summary>
+    public long NeededMs { get; init; }
 
     public DayStat Plus(string member, int hour, long ms) => this with
     {
@@ -149,6 +153,13 @@ public static class Engine
         return (l with { SessionMs = session, LastSeenAt = now }, used);
     }
 
+    public static readonly int[] NeedMin = [5, 15, 30];
+
+    public static bool CanNeed(Group g, string key) => g.Easy.Contains(key) && !g.Always;
+
+    /// <summary>True while the user has opened this one app or site as needed. The rest of the group stays blocked, and no limit is used.</summary>
+    public static bool IsNeeded(Group g, string key, long until, long now) => now < until && CanNeed(g, key);
+
     public static bool CanExtend(Group g, DayStat s) => g.Strictness switch
     {
         Strictness.Gentle => true,
@@ -181,7 +192,7 @@ public static class Engine
         if (a.Always) return true;
         static bool Up(int x, int y) => x > 0 && (y == 0 || y > x);
         return fewer || Up(a.DailyMin, b.DailyMin) || Up(a.WeekendMin, b.WeekendMin) || Up(a.StraightMin, b.StraightMin)
-            || (a.StraightMin > 0 && b.BreakMin < a.BreakMin) || b.PauseSec < a.PauseSec || (b.Listen && !a.Listen)
+            || (a.StraightMin > 0 && b.BreakMin < a.BreakMin) || b.PauseSec < a.PauseSec || (b.Listen && !a.Listen) || !a.Easy.IsSupersetOf(b.Easy)
             || (a.QuietOn && Enumerable.Range(0, 1440).Any(m => Quiet(a, m) && !Quiet(b, m)));
     }
 

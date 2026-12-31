@@ -123,7 +123,10 @@ object Catalog {
     }
 
     /** One name for a service's app and its website, so they add up. */
-    fun service(c: Context, member: String): String = known.find { member in it.apps || member in it.sites }?.name ?: label(c, member)
+    fun service(c: Context, member: String): String = key(member).let { if (it == member) label(c, it) else it }
+
+    /** The same for an app and its website: the service's name, or the app or site itself when it is not a known service. */
+    fun key(member: String): String = known.find { member in it.apps || member in it.sites }?.name ?: member
 
     fun label(c: Context, member: String): String =
         runCatching { c.packageManager.run { getApplicationLabel(getApplicationInfo(member, 0)).toString() } }.getOrNull()

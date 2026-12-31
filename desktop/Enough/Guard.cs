@@ -52,6 +52,12 @@ public class Guard(Store store, Dispatcher ui)
         {
             var t = Win.IsWindow(h) && Win.IsWindowVisible(h) && !Win.IsIconic(h) && !Win.Cloaked(h) ? Find(h) : null;
             if (t == null) { Uncover(h, left: true); continue; }
+            if (Needed(t, now) is > 0 and var until)
+            {
+                Uncover(h, left: false);
+                if (h == front && Win.IdleMs() < Away) CountNeeded(t, day, now, delta, until);
+                continue;
+            }
             Verdict Judge(bool hears) => store.Use(s => Engine.Judge(t.Group, s.LiveOf(t.Group.Id), s.Stat(t.Group.Id, day), now, TimeZoneInfo.Local, Store.IsWeekend(day), s.FocusUntil, hears));
             var v = Judge(false);
             if (h == front && (listening == null || listening.Group == t.Group.Id))
@@ -87,6 +93,27 @@ public class Guard(Store store, Dispatcher ui)
         return groups.Where(g => g.Apps.Contains(program)).Select(g => new Target(h, g, program, false, 0, Catalog.IsScrolling(program) ? null : program)).FirstOrDefault();
     }
 
+    /// <summary>Until when this is open because the user needs it, or 0.</summary>
+    long Needed(Target t, long now)
+    {
+        var key = Catalog.Key(t.Member);
+        var until = store.Use(s => s.OpenUntil.GetValueOrDefault(key));
+        return Engine.IsNeeded(t.Group, key, until, now) ? until : 0;
+    }
+
+    void CountNeeded(Target t, int day, long now, long delta, long until)
+    {
+        var id = t.Group.Id;
+        store.Use(s =>
+        {
+            var stat = s.Stat(id, day);
+            s.Put(id, day, (s.LiveOf(id), (stat with { NeededMs = stat.NeededMs + delta }).Plus(t.Member, DateTime.Now.Hour, delta)));
+            return 0;
+        });
+        var left = until - now;
+        if (left <= Engine.Min && left + delta > Engine.Min) ui.BeginInvoke(() => Notice.Over(t.Window, t.Top, $"1 minute left in {Catalog.Label(t.Member)}"));
+    }
+
     void Count(Target t, int day, long now, long delta)
     {
         var g = t.Group;
@@ -120,9 +147,15 @@ public class Guard(Store store, Dispatcher ui)
         var stat = store.Use(s => s.Stat(t.Group.Id, day));
         ui.Invoke(() =>
         {
-            var c = new Cover(t.Window, t.Site, t.Group, Catalog.Label(t.Member), v, stat, Store.IsWeekend(day));
+            var c = new Cover(t.Window, t.Site, t.Group, Catalog.Label(t.Member), v, stat, Store.IsWeekend(day), Engine.CanNeed(t.Group, Catalog.Key(t.Member)));
             c.Leave += () => Task.Run(() => Close(t));
             c.Go += () => Go(t, v, day);
+            c.Need += m =>
+            {
+                store.Change(s => s.OpenUntil[Catalog.Key(t.Member)] = Store.Now + m * Engine.Min);
+                Task.Run(() => Win.BringToFront(t.Window));
+                Wake();
+            };
             c.Follow(t.Top);
             covers[t.Window] = new(t, v, c);
         });

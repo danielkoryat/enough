@@ -142,7 +142,7 @@ private fun Today(s: State, open: (Group?) -> Unit) {
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
-            val used = s.groups.sumOf { s.stat(it.id, day).usedMs }
+            val used = Link.mine(context, s).day(day).total
             val away = s.groups.sumOf { s.stat(it.id, day).walkedAway }
             Column(Modifier.padding(top = 20.dp, bottom = 12.dp)) {
                 val pc = s.other?.day(day)?.total ?: 0
@@ -257,6 +257,7 @@ private fun GroupCard(g: Group, s: State, day: Long, now: Long, weekend: Boolean
                 else -> null
             }
             status?.let { Text(it, color = c.onSurfaceVariant, fontSize = 14.sp) }
+            if (stat.neededMs >= MIN) Text("Plus ${minutes(stat.neededMs)} opened when needed", color = c.onSurfaceVariant, fontSize = 14.sp)
             s.pending[g.id]?.let {
                 Text(if (it.group == null) "Will be deleted tomorrow at 04:00" else "Your change starts tomorrow at 04:00", color = c.tertiary, fontSize = 14.sp)
             }

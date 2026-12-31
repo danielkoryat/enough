@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -244,7 +245,9 @@ private fun DayBars(days: List<Triple<Long, Long, Long>>, both: Boolean) {
     val top = days.maxOf { it.second + it.third }.coerceAtLeast(10 * MIN)
     fun words(x: Triple<Long, Long, Long>, style: TextStyle) = LocalDate.ofEpochDay(x.first).dayOfWeek.getDisplayName(style, Locale.getDefault())
     if (both) Legend()
-    Row(Modifier.fillMaxWidth().height(190.dp), Arrangement.spacedBy(4.dp)) {
+    // Room for the bar, plus two lines of text at the user's own text size.
+    val tall = 146.dp + with(LocalDensity.current) { 44.sp.toDp() }
+    Row(Modifier.fillMaxWidth().height(tall), Arrangement.spacedBy(4.dp)) {
         days.forEachIndexed { i, x ->
             val on = i == picked
             Column(Modifier.weight(1f).fillMaxHeight().background(if (on) c.surfaceVariant.copy(alpha = 0.55f) else Color.Transparent, RoundedCornerShape(10.dp))

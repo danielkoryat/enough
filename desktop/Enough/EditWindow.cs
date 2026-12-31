@@ -57,6 +57,30 @@ public class EditWindow : Window
             Ui.Gap(Ui.Words("Only the endless videos", 14, true), 14, 4), Wrap(feeds.Select(f => f.box)),
             Ui.Gap(Ui.Words("Other websites, and apps open now", 14, true), 14, 4), others, line, problem));
 
+        // What stays easy to open follows what is ticked above.
+        var easy = g.Easy.ToHashSet();
+        var easyBoxes = new WrapPanel();
+        IEnumerable<string> Keys() => services.Where(s => s.box.IsChecked == true).Select(s => s.k.Name).Concat(extra.Where(x => x.Box.IsChecked == true).Select(x => x.Key));
+        void ShowEasy()
+        {
+            easyBoxes.Children.Clear();
+            foreach (var k in Keys())
+            {
+                var box = new CheckBox { Content = Catalog.Label(k), Width = 160, IsChecked = easy.Contains(k) };
+                System.Windows.Automation.AutomationProperties.SetName(box, $"Easy to open: {Catalog.Label(k)}");
+                box.Click += (_, _) => { if (box.IsChecked == true) easy.Add(k); else easy.Remove(k); };
+                easyBoxes.Children.Add(box);
+            }
+        }
+        // Checked and Unchecked bubble up, so boxes added later are covered as well.
+        var members = (UIElement)body.Children[^1];
+        members.AddHandler(System.Windows.Controls.Primitives.ToggleButton.CheckedEvent, new RoutedEventHandler((_, _) => ShowEasy()));
+        members.AddHandler(System.Windows.Controls.Primitives.ToggleButton.UncheckedEvent, new RoutedEventHandler((_, _) => ShowEasy()));
+        others.LayoutUpdated += (_, _) => { if (easyBoxes.Children.Count != Keys().Count()) ShowEasy(); };
+        ShowEasy();
+        body.Children.Add(Ui.Card(Ui.Gap(Ui.Words("Easy to open when needed", 16, true), 0, 4),
+            Ui.Gap(Ui.Words("While blocked, these can still be opened for 5, 15 or 30 minutes. The rest stays blocked, and that time does not use the limit.", soft: true), 0, 8), easyBoxes));
+
         var listen = new CheckBox { Content = "Don't interrupt while something is playing", IsChecked = g.Listen };
         var always = new CheckBox { Content = "Always blocked, no time at all", IsChecked = g.Always };
         Stepper daily = new(g.DailyMin, 0, 480, 5, "min", "No limit"), weekend = new(g.WeekendMin, 0, 480, 5, "min", "No limit"),
@@ -85,7 +109,7 @@ public class EditWindow : Window
             Result = g with
             {
                 Name = name.Text.Trim() is { Length: > 0 } n ? n : "My group", Sites = sites, Apps = apps, Always = always.IsChecked == true,
-                DailyMin = daily.Value, WeekendMin = weekend.Value, StraightMin = straight.Value, BreakMin = rest.Value, PauseSec = pause.Value, Listen = listen.IsChecked == true,
+                DailyMin = daily.Value, WeekendMin = weekend.Value, StraightMin = straight.Value, BreakMin = rest.Value, PauseSec = pause.Value, Listen = listen.IsChecked == true, Easy = easy,
                 QuietOn = quiet.IsChecked == true, QuietStart = from.Value, QuietEnd = to.Value, Strictness = (Strictness)levels.FindIndex(l => l.IsChecked == true),
             };
             DialogResult = true;

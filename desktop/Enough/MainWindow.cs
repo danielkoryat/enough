@@ -138,17 +138,16 @@ public class MainWindow : Window
         var now = Store.Now;
         var day = Store.Today;
         var weekend = Store.IsWeekend(day);
-        var (groups, pending, focus, phone) = app.Store.Use(s => (
+        var (groups, pending, focus, phone, used) = app.Store.Use(s => (
             s.Groups.Select(g => (g, stat: s.Stat(g.Id, day), live: s.LiveOf(g.Id))).ToList(),
-            s.Pending.ToDictionary(), s.FocusUntil, s.Phone?.Day(day).Total ?? 0));
+            s.Pending.ToDictionary(), s.FocusUntil, s.Phone?.Day(day).Total ?? 0, Link.Mine(s).Day(day).Total));
         // Redraw only when something visible changed, so a click is never lost.
-        var look = string.Join("|", groups.Select(x => $"{x.g.GetHashCode()} {x.stat.UsedMs / Engine.Min} {x.stat.UsedMs > 0} {x.stat.WalkedAway} {Math.Max(0, x.live.BreakUntil - now) / Engine.Min} {x.live.BreakUntil > now}"))
+        var look = string.Join("|", groups.Select(x => $"{x.g.GetHashCode()} {x.stat.UsedMs / Engine.Min} {x.stat.UsedMs > 0} {x.stat.NeededMs / Engine.Min} {x.stat.WalkedAway} {Math.Max(0, x.live.BreakUntil - now) / Engine.Min} {x.live.BreakUntil > now}"))
             + $"|{pending.Count}|{day}|{(focus > now ? (focus - now) / 1000 : 0)}|{endAskedAt > 0}|{phone / Engine.Min}";
         if (look == lastLook) return;
         lastLook = look;
 
         Tabs();
-        var used = groups.Sum(x => x.stat.UsedMs);
         body.Children.Add(Ui.Words(Text.Time(used + phone), 40, true));
         if (phone > 0) body.Children.Add(Ui.Words($"{Text.Time(used)} on this PC, {Text.Time(phone)} on your phone", 15));
         var away = groups.Sum(x => x.stat.WalkedAway);
@@ -190,6 +189,7 @@ public class MainWindow : Window
                 parts.Add(Ui.Words(x.live.BreakUntil > now ? $"On a break until {DateTimeOffset.FromUnixTimeMilliseconds(x.live.BreakUntil).LocalDateTime:HH:mm}"
                     : g.StraightMin > 0 ? $"Up to {g.StraightMin} min straight, then a {g.BreakMin} min break" : "No straight-use limit", soft: true));
             }
+            if (x.stat.NeededMs >= Engine.Min) parts.Add(Ui.Words($"Plus {Text.Time(x.stat.NeededMs)} opened when needed", soft: true));
             if (pending.TryGetValue(g.Id, out var p))
                 parts.Add(Ui.Gap(Ui.Row(Ui.Words(p.Group == null ? "Will be deleted tomorrow at 04:00" : "Easier rules start tomorrow at 04:00", soft: true),
                     Ui.Push("Keep current rules", () => { app.Store.Change(s => s.Pending.Remove(g.Id)); Today(); })), 8));

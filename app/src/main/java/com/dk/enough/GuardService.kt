@@ -113,6 +113,7 @@ class GuardService : AccessibilityService() {
         for (t in targets.distinctBy { it.group.id }) {
             val g = t.group
             val s = Store.now
+            if (needed(t, now)) { countNeeded(t, day, now, if (overlay.showing) 0 else delta); continue }
             val plain = Engine.verdict(g, s.rt(g.id), s.stat(g.id, day), now, zone, weekend, s.focusUntil)
             val held = plain is Verdict.Blocked || (g.straightMin > 0 && s.rt(g.id).sessionMs >= g.straightMin * MIN)
             if (listening == null || listening?.group == g.id)
@@ -127,7 +128,7 @@ class GuardService : AccessibilityService() {
         // When this second used up the last of a limit, cover the app now rather than a second later.
         val s = Store.now
         val spent = !covered && targets.any {
-            Engine.verdict(it.group, s.rt(it.group.id), s.stat(it.group.id, day), now, zone, weekend, s.focusUntil, hears(it.group)) is Verdict.Blocked
+            !needed(it, now) && Engine.verdict(it.group, s.rt(it.group.id), s.stat(it.group.id, day), now, zone, weekend, s.focusUntil, hears(it.group)) is Verdict.Blocked
         }
         if (spent) Store.save() // A break must survive the app being killed.
         soon(if (spent) 0 else 1000)
@@ -145,6 +146,15 @@ class GuardService : AccessibilityService() {
         val left = Engine.remaining(g, Store.now.rt(g.id), Store.now.stat(g.id, day), now, weekend) ?: return
         val before = lastRemaining.put(g.id, left)
         if (before != null && before > MIN && left in 1..MIN) overlay.notice("1 minute left in ${g.name}")
+    }
+
+    private fun needed(t: Target, now: Long) = Catalog.key(t.member).let { Engine.isNeeded(t.group, it, Store.now.openUntil[it] ?: 0, now) }
+
+    private fun countNeeded(t: Target, day: Long, now: Long, delta: Long) {
+        val id = t.group.id
+        Store.updateOften { s -> s.with(id, day, s.rt(id) to s.stat(id, day).let { it.copy(neededMs = it.neededMs + delta) }.plus(t.member, LocalTime.now().hour, delta)) }
+        val left = Store.now.openUntil.getValue(Catalog.key(t.member)) - now
+        if (left <= MIN && left + delta > MIN) overlay.notice("1 minute left in ${t.label}")
     }
 
     private fun hears(g: Group) = listening?.group == g.id
@@ -203,8 +213,14 @@ class GuardService : AccessibilityService() {
         pausedGroup = null
         val g = t.group
         overlay.show(
-            Cover.Blocked(g, t.label, v.reason, v.until, Engine.canExtend(g, Store.now.stat(g.id, day)), Store.now.why, Store.now.alternatives),
+            Cover.Blocked(g, t.label, v.reason, v.until, Engine.canExtend(g, Store.now.stat(g.id, day)), Store.now.why, Store.now.alternatives,
+                Catalog.key(t.member).takeIf { Engine.canNeed(g, it) }?.let { Catalog.service(this, t.member) }, Store.now.stat(g.id, day).neededMs / MIN),
             onLeave = { leave(t) },
+            onNeed = { m ->
+                Store.update { s -> s.copy(openUntil = s.openUntil + (Catalog.key(t.member) to System.currentTimeMillis() + m * MIN)) }
+                overlay.hide()
+                soon()
+            },
             onGo = {
                 Store.update { s -> s.with(g.id, day, Engine.extend(s.rt(g.id), s.stat(g.id, day), System.currentTimeMillis())) }
                 overlay.hide()

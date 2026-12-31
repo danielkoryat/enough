@@ -77,6 +77,9 @@ public static partial class Catalog
 
     public static bool InFeed(string? url) => Match(url, Feeds.Select(f => f.Key)) != null;
 
+    /// <summary>The same for an app and its website: the service's name, or the app or site itself when it is not a known service.</summary>
+    public static string Key(string member) => Services.FirstOrDefault(k => k.Sites.Contains(member) || k.Apps.Contains(member))?.Name ?? member;
+
     public static string Label(string member) =>
         Feeds.FirstOrDefault(f => f.Key == member)?.Name
         ?? Services.FirstOrDefault(k => k.Sites.Contains(member) || k.Apps.Contains(member))?.Name

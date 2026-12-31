@@ -28,6 +28,21 @@ public class EngineTests
         Assert.Equal(Allow, V(G, Engine.Enter(G, new(), new(), At(12)), At(12) + 1000));
     }
 
+    [Fact] public void Only_what_is_on_the_easy_list_opens_when_needed()
+    {
+        Assert.True(Engine.IsNeeded(G, "LinkedIn", At(12, 5), At(12)));
+        Assert.False(Engine.IsNeeded(G, "LinkedIn", At(12, 5), At(12, 5)));
+        Assert.False(Engine.IsNeeded(G, "Instagram", At(12, 5), At(12)));
+        Assert.False(Engine.IsNeeded(G with { Always = true }, "LinkedIn", At(12, 5), At(12)));
+        Assert.True(Engine.IsLooser(G, G with { Easy = ["LinkedIn", "X"] }));
+        Assert.False(Engine.IsLooser(G, G with { Easy = [] }));
+        Assert.Equal("LinkedIn", Catalog.Key("linkedin"));
+        Assert.Equal("LinkedIn", Catalog.Key("linkedin.com"));
+        Assert.Equal("news.com", Catalog.Key("news.com"));
+        // Groups saved before this existed get LinkedIn too.
+        Assert.Contains("LinkedIn", System.Text.Json.JsonSerializer.Deserialize<Group>("{\"Id\":\"s\"}")!.Easy);
+    }
+
     [Fact] public void Ten_minutes_straight_blocks_for_five()
     {
         var s = Use(G, At(12), 3600);

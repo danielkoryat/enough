@@ -22,6 +22,8 @@ data class State(
     /** The code that links this phone and the PC, and the last numbers from the PC. */
     val linkCode: String? = null,
     val other: Device? = null,
+    /** Until when something blocked is open because it is needed. Keys are from [Catalog.key]. */
+    val openUntil: Map<String, Long> = emptyMap(),
 ) {
     fun rt(id: String) = runtime[id] ?: Runtime()
     fun stat(id: String, day: Long) = days[id]?.get(day) ?: DayStat()
@@ -50,7 +52,8 @@ data class State(
         .put("pending", obj(pending) { p -> JSONObject().put("day", p.fromDay).apply { p.group?.let { put("group", enc(it)) } } })
         .put("runtime", obj(runtime) { JSONArray(listOf(it.sessionMs, it.lastSeenAt, if (it.gateOpen) 1 else 0, it.breakUntil, it.passUntil)) })
         .put("days", obj(days) { m -> obj(m.mapKeys { it.key.toString() }) { JSONArray(listOf(it.usedMs, it.opens, it.walkedAway, it.breaks, it.extensions, it.limitMin))
-            .put(obj(it.by) { v -> v }).put(obj(it.hours.mapKeys { h -> h.key.toString() }) { v -> v }) } })
+            .put(obj(it.by) { v -> v }).put(obj(it.hours.mapKeys { h -> h.key.toString() }) { v -> v }).put(it.neededMs) } })
+        .put("openUntil", obj(openUntil) { it })
         .put("baseline", obj(baseline) { it }).put("linkCode", linkCode).put("other", other?.encode())
         .toString()
 
@@ -77,11 +80,13 @@ data class State(
                             // Added in 0.2; days saved by 0.1 do not have them.
                             it.optJSONObject(6)?.map { b, k2 -> b.getLong(k2) }.orEmpty(),
                             it.optJSONObject(7)?.map { b, k2 -> b.getLong(k2) }.orEmpty().mapKeys { h -> h.key.toInt() },
+                            it.optLong(8),
                         ) }
                     }.mapKeys { it.key.toLong() }
                 },
                 baseline = o.getJSONObject("baseline").map { m, k -> m.getLong(k) },
                 linkCode = o.optString("linkCode").ifEmpty { null },
+                openUntil = o.optJSONObject("openUntil")?.map { m, k -> m.getLong(k) }.orEmpty(),
                 other = o.optJSONObject("other")?.let(Device::decode),
             )
         }
@@ -99,7 +104,7 @@ data class State(
             .put("apps", JSONArray(g.apps.toList())).put("sites", JSONArray(g.sites.toList()))
             .put("daily", g.dailyMin).put("weekend", g.weekendMin)
             .put("straight", g.straightMin).put("break", g.breakMin).put("pause", g.pauseSec)
-            .put("always", g.always).put("listen", g.listen).put("quietOn", g.quietOn).put("quietStart", g.quietStart).put("quietEnd", g.quietEnd)
+            .put("always", g.always).put("listen", g.listen).put("easy", JSONArray(g.easy.toList())).put("quietOn", g.quietOn).put("quietStart", g.quietStart).put("quietEnd", g.quietEnd)
             .put("quietDays", JSONArray(g.quietDays.toList()))
             .put("strictness", g.strictness.name).put("created", g.createdAt).put("limitChanged", g.limitChangedDay)
 
@@ -108,7 +113,7 @@ data class State(
             apps = o.getJSONArray("apps").strings().toSet(), sites = o.getJSONArray("sites").strings().toSet(),
             dailyMin = o.getInt("daily"), weekendMin = o.getInt("weekend"),
             straightMin = o.getInt("straight"), breakMin = o.getInt("break"), pauseSec = o.getInt("pause"),
-            always = o.optBoolean("always"), listen = o.optBoolean("listen", true), quietOn = o.getBoolean("quietOn"), quietStart = o.getInt("quietStart"), quietEnd = o.getInt("quietEnd"),
+            always = o.optBoolean("always"), listen = o.optBoolean("listen", true), easy = o.optJSONArray("easy")?.strings()?.toSet() ?: setOf("LinkedIn"), quietOn = o.getBoolean("quietOn"), quietStart = o.getInt("quietStart"), quietEnd = o.getInt("quietEnd"),
             quietDays = o.getJSONArray("quietDays").let { a -> List(a.length()) { a.getInt(it) } }.toSet(),
             strictness = Strictness.valueOf(o.getString("strictness")),
             createdAt = o.getLong("created"), limitChangedDay = o.getLong("limitChanged"),

@@ -43,4 +43,20 @@ class DevicesTest {
         assertNull(Devices.change(listOf(d(Triple(99L, "X", 5))), 100))
         assertNull(Devices.change(emptyList(), 100))
     }
+
+    @Test fun `only what is on the easy list opens when needed`() {
+        val g = Group("s", "Social", sites = setOf("linkedin.com", "x.com"))
+        assertTrue(Engine.isNeeded(g, "LinkedIn", 10, 9))
+        assertFalse(Engine.isNeeded(g, "LinkedIn", 10, 10))
+        assertFalse(Engine.isNeeded(g, "X", 10, 9))
+        assertFalse(Engine.isNeeded(g.copy(always = true), "LinkedIn", 10, 9))
+        assertTrue(Engine.isLooser(g, g.copy(easy = g.easy + "X")))
+        assertFalse(Engine.isLooser(g, g.copy(easy = emptySet())))
+        assertEquals("LinkedIn", Catalog.key("com.linkedin.android"))
+        assertEquals("LinkedIn", Catalog.key("linkedin.com"))
+        val s = State(groups = listOf(g.copy(easy = setOf("X"))), openUntil = mapOf("X" to 7L), days = mapOf("s" to mapOf(1L to DayStat(neededMs = 5))))
+        assertEquals(s, State.decode(s.encode()))
+        // Groups saved before this existed get LinkedIn too.
+        assertEquals(setOf("LinkedIn"), State.decode(s.encode().replace("\"easy\"", "\"old\"")).groups[0].easy)
+    }
 }

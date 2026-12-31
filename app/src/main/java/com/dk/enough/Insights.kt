@@ -133,6 +133,7 @@ object Report {
             if (g.always) appendLine("  Always blocked, ${g.strictness.name.lowercase()}") else appendLine("  Daily ${limit(g.dailyMin)}, weekend ${limit(g.weekendMin)}, in one go ${limit(g.straightMin)}" +
                 (if (g.straightMin > 0) " then a ${g.breakMin} min break" else "") + ", pause ${g.pauseSec} s, ${g.strictness.name.lowercase()}" +
                 if (g.quietOn) ", blocked ${clock(g.quietStart)} to ${clock(g.quietEnd)}" else "")
+            s.days[g.id].orEmpty().filterKeys { it >= today - 29 }.values.sumOf { it.neededMs }.takeIf { it >= MIN }?.let { appendLine("  Opened when needed during a block (${g.easy.joinToString()}): ${it / MIN} min, not in the minutes per day below") }
             s.baseline[g.id]?.let { appendLine("  Before Enough: ${it / MIN} min a day (apps only)") }
         }
         val rows = rows(s, today - 29)

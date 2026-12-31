@@ -49,6 +49,8 @@ sealed interface Cover {
     data class Blocked(
         val group: Group, val label: String, val reason: Reason, val until: Long,
         val canExtend: Boolean, val why: String, val alternatives: List<String>,
+        /** The name of an app that can be opened when needed, and the minutes used that way today in its group. */
+        val need: String? = null, val neededMin: Long = 0,
     ) : Cover
 }
 
@@ -70,12 +72,14 @@ class Overlay(private val service: AccessibilityService) {
     private var cover by mutableStateOf<Cover?>(null)
     private var onLeave: () -> Unit = {}
     private var onGo: () -> Unit = {}
+    private var onNeed: (Int) -> Unit = {}
     private var close: (() -> Unit)? = null
     val showing get() = close != null
 
-    fun show(next: Cover, onLeave: () -> Unit, onGo: () -> Unit) {
+    fun show(next: Cover, onLeave: () -> Unit, onNeed: (Int) -> Unit = {}, onGo: () -> Unit) {
         this.onLeave = onLeave
         this.onGo = onGo
+        this.onNeed = onNeed
         cover = next
         if (showing) return
         Log.d("Enough", "cover")
@@ -90,7 +94,7 @@ class Overlay(private val service: AccessibilityService) {
         ) {
             when (val c = cover) {
                 is Cover.Pause -> PauseScreen(c, { this.onLeave() }, { this.onGo() })
-                is Cover.Blocked -> BlockedScreen(c, { this.onLeave() }, { this.onGo() })
+                is Cover.Blocked -> BlockedScreen(c, { this.onLeave() }, { this.onNeed(it) }, { this.onGo() })
                 null -> {}
             }
         }
@@ -203,7 +207,7 @@ private fun PauseScreen(c: Cover.Pause, onLeave: () -> Unit, onGo: () -> Unit) {
 }
 
 @Composable
-private fun BlockedScreen(c: Cover.Blocked, onLeave: () -> Unit, onGo: () -> Unit) {
+private fun BlockedScreen(c: Cover.Blocked, onLeave: () -> Unit, onNeed: (Int) -> Unit, onGo: () -> Unit) {
     val context = LocalContext.current
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { delay(500); now = System.currentTimeMillis() } }
@@ -212,7 +216,16 @@ private fun BlockedScreen(c: Cover.Blocked, onLeave: () -> Unit, onGo: () -> Uni
 
     CoverFrame(bottom = {
         MainButton("Close ${c.label}", onLeave)
-        if (c.canExtend) {
+        if (c.need != null) {
+            Text("I need ${c.need} for", Modifier.padding(top = 12.dp), color = Cv.text, fontSize = 16.sp)
+            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+                Engine.NEED_MIN.forEach { m ->
+                    Button({ onNeed(m) }, Modifier.weight(1f).heightIn(min = 52.dp), contentPadding = PaddingValues(4.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Cv.soft, contentColor = Cv.text)) { Text("$m min", fontSize = 16.sp) }
+                }
+            }
+            Text("Only ${c.need} opens." + if (c.neededMin > 0) " ${minutes(c.neededMin * MIN)} so far today." else "", color = Cv.dim, fontSize = 13.sp)
+        } else if (c.canExtend) {
             val wait = if (asking) countdown("extend", 30) else 30
             TextButton({ if (!asking) asking = true else onGo() }, Modifier.fillMaxWidth().heightIn(min = 52.dp),
                 enabled = !asking || wait == 0,

@@ -22,6 +22,8 @@ data class Group(
     val always: Boolean = false,     // blocked at all times; the time rules do not matter then
     /** Never covered in the middle of something that is playing. See [Listening]. */
     val listen: Boolean = true,
+    /** Services or apps that can still be opened for a few minutes while blocked, see [Engine.isNeeded]. */
+    val easy: Set<String> = setOf("LinkedIn"),
     val quietOn: Boolean = false,
     val quietStart: Int = 22 * 60 + 30, // minute of day
     val quietEnd: Int = 7 * 60,
@@ -52,6 +54,8 @@ data class DayStat(
     /** Time per app package or website, and per hour of the day. */
     val by: Map<String, Long> = emptyMap(),
     val hours: Map<Int, Long> = emptyMap(),
+    /** Time opened as needed during a block. It is in [by] and [hours], but not in [usedMs]. */
+    val neededMs: Long = 0,
 ) {
     fun plus(member: String, hour: Int, ms: Long) = copy(
         by = by + (member to (by[member] ?: 0) + ms), hours = hours + (hour to (hours[hour] ?: 0) + ms))
@@ -142,6 +146,13 @@ object Engine {
         return rt.copy(sessionMs = session, lastSeenAt = now) to used
     }
 
+    val NEED_MIN = listOf(5, 15, 30)
+
+    fun canNeed(g: Group, key: String) = key in g.easy && !g.always
+
+    /** True while the user has opened this one app or site as needed. The rest of the group stays blocked, and no limit is used. */
+    fun isNeeded(g: Group, key: String, until: Long, now: Long) = now < until && canNeed(g, key)
+
     fun canExtend(g: Group, stat: DayStat) = when (g.strictness) {
         Strictness.GENTLE -> true
         Strictness.FIRM -> stat.extensions < 1
@@ -177,6 +188,7 @@ object Engine {
             limitUp(old.straightMin, new.straightMin) ||
             (old.straightMin > 0 && new.breakMin < old.breakMin) ||
             new.pauseSec < old.pauseSec || (new.listen && !old.listen) ||
+            !old.easy.containsAll(new.easy) ||
             new.strictness < old.strictness ||
             !new.apps.containsAll(old.apps) || !new.sites.containsAll(old.sites) ||
             quietShrinks(old, new)

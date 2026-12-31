@@ -75,7 +75,8 @@ AppBlock is strict, at about $30 a year. ScreenZen is free. Prices come from com
 3. **Pause** before each new visit. Coming back within a minute is the same visit.
 4. **Quiet hours** by day of the week.
 5. **Always blocked**, or **block now** for a session. A session can end early after 30 seconds, unless a group is Strict.
-6. **How firm:** *Gentle* always allows 5 more minutes after a 30-second wait. *Firm* allows it once a day. *Strict* never does. On Firm and Strict, loosening waits until 04:00. New groups can be corrected freely for one hour.
+6. **Needed:** apps on a group's easy list (LinkedIn at first) can be opened for 5, 15 or 30 minutes while blocked. Only that app opens, the time is counted separately, and the block returns after it. Not in always-blocked groups. Adding to the list on Firm or Strict waits until 04:00.
+7. **How firm:** *Gentle* always allows 5 more minutes after a 30-second wait. *Firm* allows it once a day. *Strict* never does. On Firm and Strict, loosening waits until 04:00. New groups can be corrected freely for one hour.
 
 **Left out on purpose:** streaks, points and shaming, which are the tricks we are helping people leave.
 Accounts, ads and servers are out too. The phone app has Android's internet permission since 0.4, because Android asks for it even on a home network. It is used only to answer the user's own linked PC, encrypted. The AI report leaves only when the user shares it, after seeing all of it.
